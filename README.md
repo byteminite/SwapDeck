@@ -85,6 +85,7 @@ Built for people who keep separate FPS, sim racing and horror accounts. Your Min
 <li><b>Play</b> opens the launcher straight into that pack, the same way its own desktop shortcut does</li>
 <li>Each pack gets <b>its own setup</b>: monitor, resolution, sound and companion apps, like any game</li>
 <li>SwapDeck notices when <b>Minecraft closes</b> and puts everything back</li>
+<li>A pack's page shows its <b>worlds and servers</b>, with when you last played each. Modrinth packs can <b>Play</b> a world or <b>Join</b> a server straight away</li>
 <li>Covers take their colours from the <b>pack's icon</b>, or give it your own icon and banner</li>
 </ul>
 </td>
@@ -246,6 +247,8 @@ A short first start finds Steam, lists your accounts and lets you pick an accent
 - How rare each achievement is, and the bell's new patch notes, come from Steam's public servers with no sign-in. Only the games' Steam app IDs are sent.
 - Minecraft modpacks are read from Modrinth's, CurseForge's and Prism Launcher's own pack lists on your PC. To notice when Minecraft
   runs, SwapDeck looks at the Java programs running on your PC. Nothing is sent anywhere.
+- A pack's worlds and servers are read from its own folder: the worlds, the Multiplayer list, and the lines in Minecraft's logs where
+  it joins a server (for when you played on it). Nothing else in the logs is read, and nothing is sent anywhere.
 - SwapDeck checks GitHub for a new version every 30 minutes and when you open it. Each check downloads one small file; nothing about you is sent.
 - *Close the game too* (when you press Stop) asks the game's windows on your PC to close, like Alt+F4. It never forces a game closed.
 - Scripts you add to a game run on your PC only, hidden, in their own folder, when you play with them or press *Test*. SwapDeck never closes them.

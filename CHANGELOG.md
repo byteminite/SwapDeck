@@ -2,6 +2,36 @@
 
 Every SwapDeck version, newest first. The same notes show in the app under *What's new*.
 
+## 1.8.0 · 19 Oct 2026
+
+**Your Minecraft worlds and servers**
+
+A modpack's page now shows its worlds and servers, and Modrinth packs can start straight into a world or onto a server.
+
+### Minecraft modpacks
+
+- Worlds on a pack's Overview: picture, name, Survival, Creative or Hardcore, cheats, Minecraft version and last played, newest first
+- Open folder on a world, handy for backups
+- Servers: your Multiplayer list with each server's icon, when you last played on it and on how many days
+- Servers you joined but never saved show up too, like a game on your home network (This PC and Home network, with a LAN tag)
+- Copy address on every server
+
+### Straight into a world or server
+
+- Modrinth packs: Play on a world and Join on a server start the pack with its setup and drop you right in
+- Where to? on a Modrinth pack's cover (the globe) and Play in… on right-click list servers and worlds, last played first
+- If the pack has scripts, Which script? comes next, as usual
+- Needs Minecraft 1.20 or newer, and the Modrinth App
+
+### Good to know
+
+- CurseForge can only start a pack, not a world or server, so CurseForge packs show their worlds and servers without Play and Join
+- Everything is read from the pack's folder on your PC. When you played on a server comes from Minecraft's own logs, and SwapDeck only reads the lines where it joins a server
+- The Classic layout shows the same worlds and servers in a pack's details
+- Scripts are still a beta. Report a bug on the Scripts card if something doesn't work
+
+[Download 1.8.0](https://github.com/byteminite/SwapDeck/releases/tag/v1.8.0)
+
 ## 1.7.0 · 14 Oct 2026
 
 **Scripts before a game starts (beta)**
