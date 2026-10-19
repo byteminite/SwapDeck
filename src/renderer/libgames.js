@@ -20,7 +20,7 @@ ${c.packIcon ? packArt(c.packIcon) : c.fallback ? html`<div class="lg-fall">${c.
 <div class="lg-shade"></div>
 ${c.flag ? html`<span class=${'lg-flag ' + c.flag.cls}>${c.flag.cls === 'run' ? html`<i></i>` : null}${c.flag.label}</span>` : null}
 <button class=${'lg-fv' + (c.fav ? ' on' : '')} aria-label=${c.fav ? 'Remove from favourites' : 'Add to favourites'} title=${c.fav ? 'Remove from favourites' : 'Add to favourites'} onClick=${e => { if (!c.fav) heartBurst(e.currentTarget); c.onFav(e); }}>${icon('heart', 14)}</button>
-<div class="lg-acts"><button class="lg-ab" aria-label="Details" title="Details" onClick=${c.onInfo}>${icon('info', 15)}</button><button class="lg-ab play" aria-label=${c.playLabel} title=${c.playLabel} onClick=${c.onPlay}>${icon(c.playIc, 15)}</button></div>
+<div class="lg-acts"><button class="lg-ab" aria-label="Details" title="Details" onClick=${c.onInfo}>${icon('info', 15)}</button>${c.where ? html`<button class="lg-ab where" aria-label="Where to? Pick a world or server" title="Where to?" onClick=${c.onWhere}>${icon('globe', 15)}</button>` : null}<button class="lg-ab play" aria-label=${c.playLabel} title=${c.playLabel} onClick=${c.onPlay}>${icon(c.playIc, 15)}</button></div>
 <span class=${'lg-ash' + (c.hintSw ? ' sw' : '')}>${c.hint}</span>
 </div>
 <div class="lg-cname" title=${c.name}>${c.name}</div>

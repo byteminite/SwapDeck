@@ -17,6 +17,7 @@ const display = require('./src/main/display');
 const audio = require('./src/main/audio');
 const { createPlayer } = require('./src/main/play');
 const beforelaunch = require('./src/main/beforelaunch');
+const mcworlds = require('./src/main/mcworlds');
 const hotkey = require('./src/main/hotkey');
 const { cleanTags, validRgb } = require('./src/main/tags');
 const { steamPage, newsPage } = require('./src/main/steamlinks');
@@ -720,7 +721,24 @@ function ipc() {
     if (saved.cfg) store.setGameCfg(saved.rec.id, saved.cfg);
     return true;
   });
-  ipcMain.handle('game:play', (_, id, asSid, script) => player.play(String(id), /^\d{17}$/.test(String(asSid)) ? String(asSid) : null, typeof script === 'string' && /^[a-z0-9]{1,16}$/.test(script) ? script : null));
+  // dest: { world: <saves folder name> } or { server: <address> }; play.js checks it against the pack's own folder.
+  const cleanDest = d => !d || typeof d !== 'object' ? null : typeof d.world === 'string' && d.world.length < 200 ? { world: d.world } : typeof d.server === 'string' && modpacks.SERVER_ADDR.test(d.server) ? { server: d.server } : null;
+  ipcMain.handle('game:play', (_, id, asSid, script, dest) => player.play(String(id), /^\d{17}$/.test(String(asSid)) ? String(asSid) : null, typeof script === 'string' && /^[a-z0-9]{1,16}$/.test(script) ? script : null, cleanDest(dest)));
+  // A modpack's worlds and servers (F-008), read from its folder on demand.
+  const packOf = id => { const g = findGame(String(id)); return g && g.pack ? modpacks.scan(store.settings().showPacks !== false).find(p => p.id === g.id) || null : null; };
+  ipcMain.handle('pack:places', (_, id) => {
+    const p = packOf(id); if (!p) return null;
+    const key = p.id.split(':')[2];
+    const worlds = mcworlds.worlds(p.folder).map(w => ({ ...w, icon: w.icon ? 'sdimg://world/' + key + '/' + encodeURIComponent(w.folder) : null }));
+    const servers = mcworlds.servers(p.folder).map(s => ({ ...s, icon: s.icon ? 'data:image/png;base64,' + s.icon : null }));
+    return { worlds, servers, canJump: modpacks.canJump(p), launcher: p.launcher };
+  });
+  ipcMain.handle('pack:openWorld', (_, id, world) => {
+    const p = packOf(id), dir = p && mcworlds.worldFolder(p.folder, world);
+    if (!dir) return { ok: false };
+    shell.openPath(dir);
+    return { ok: true };
+  });
   ipcMain.handle('game:scriptDecide', (_, choice) => player.decide(choice === 'anyway' ? 'anyway' : 'cancel'));
   // Setup > Scripts > Test: run one script now, the same way Play does, and say how it went.
   ipcMain.handle('lib:testScript', async (_, id, scriptId) => {
@@ -1123,6 +1141,10 @@ if (!app.requestSingleInstanceLock()) {
       if (u.hostname === 'lc' && parts.length === 2 && /^\d+$/.test(parts[0]) && ['library_600x900.jpg', 'library_hero.jpg', 'logo.png'].includes(parts[1])) file = steam.artFile(loc.dir, parts[0], parts[1]);
       else if (u.hostname === 'cover' && parts.length === 1 && /^[\w.-]+$/.test(parts[0])) file = path.join(app.getPath('userData'), 'covers', parts[0]);
       else if (u.hostname === 'pack' && parts.length === 1 && /^[0-9a-f]{16}$/.test(parts[0])) file = modpacks.iconOf(parts[0]);
+      else if (u.hostname === 'world' && parts.length === 2 && /^[0-9a-f]{16}$/.test(parts[0])) {
+        const p = modpacks.scan().find(x => x.id.endsWith(':' + parts[0])), dir = p && mcworlds.worldFolder(p.folder, parts[1]);
+        file = dir ? path.join(dir, 'icon.png') : null;
+      }
       else if (u.hostname === 'shot' && parts.length >= 3) file = gameinfo.screenshotFile(loc.dir, parts[0], parts.slice(1).join('/'));
       if (!file || !fs.existsSync(file)) return new Response('', { status: 404 });
       return net.fetch(pathToFileURL(file).toString());

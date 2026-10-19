@@ -14,6 +14,7 @@ const { closeGame, targetOf } = require('./closegame');
 const library = require('./library');
 const modpacks = require('./modpacks');
 const beforelaunch = require('./beforelaunch');
+const mcworlds = require('./mcworlds');
 
 const ex = (cmd, args) => new Promise(r => execFile(cmd, args, { windowsHide: true }, (e, out) => r(e ? '' : String(out))));
 const isRunning = async name => (await ex('tasklist', ['/FI', 'IMAGENAME eq ' + name, '/NH', '/FO', 'CSV'])).toLowerCase().includes('"' + name.toLowerCase() + '"');
@@ -58,14 +59,14 @@ function createPlayer({ getLoc, accounts, switchTo, send, applyNormal, beforeLau
     send('launch-end', { gid: s.gid, reason, error: error || null, restored, restoreErr, hadMon: !!s.saved, restoreOn: s.restore, monId: s.monId, res: s.resTxt });
   }
 
-  async function play(id, asSid, scriptChoice) {
+  async function play(id, asSid, scriptChoice, dest) {
     if (session || starting) return { ok: false, code: 'RUNNING', error: 'A game is already running through SwapDeck.' };
     if (testing) return { ok: false, error: 'A display test is running. Try again in a few seconds.' };
     starting = true;
-    try { return await start(id, asSid, scriptChoice); } finally { starting = false; }
+    try { return await start(id, asSid, scriptChoice, dest); } finally { starting = false; }
   }
 
-  async function start(id, asSid, scriptChoice) {
+  async function start(id, asSid, scriptChoice, dest) {
     const loc = getLoc();
     const lib = library.build(loc.dir);
     let g = lib.find(x => x.id === id);
@@ -76,6 +77,10 @@ function createPlayer({ getLoc, accounts, switchTo, send, applyNormal, beforeLau
     if (!g.steam && !g.installed) return { ok: false, error: 'The game\'s .exe is missing: ' + g.exe };
     const pack = g.pack ? modpacks.scan().find(p => p.id === g.id) : null;
     if (g.pack && !pack) return { ok: false, error: g.pack.label + " doesn't list this modpack any more." };
+    // Where to? (F-008): a Modrinth pack can start straight into one of its worlds or onto a server.
+    const jump = pack && modpacks.canJump(pack) && dest ? (dest.world && mcworlds.worldFolder(pack.folder, dest.world) ? { world: dest.world }
+      : dest.server && modpacks.SERVER_ADDR.test(dest.server) ? { server: dest.server } : null) : null;
+    const jumpTxt = jump ? (jump.world ? (mcworlds.worlds(pack.folder).find(w => w.folder === jump.world) || { name: jump.world }).name : 'joining ' + jump.server) : '';
     // A script picked at Play (or the last one used). With Custom options ticked, its own setup replaces the game's.
     const script = beforelaunch.pickScript(g, scriptChoice);
     if (scriptChoice && (g.scripts || []).length) store.setGameCfg(id, { lastScript: script ? script.id : 'none' });
@@ -124,7 +129,7 @@ function createPlayer({ getLoc, accounts, switchTo, send, applyNormal, beforeLau
     // The script runs after the apps, and the game waits for it.
     if (script) steps.push({ k: 'script', label: 'Running ' + script.name, sub: path.basename(script.path) + (script.args ? ' ' + script.args : '') });
     const viaLauncher = g.steam && !!g.launcher;
-    steps.push({ k: 'launch', label: 'Launching ' + g.name, sub: pack ? 'via ' + pack.label : viaLauncher ? 'via ' + path.basename(g.launcher) + (g.opts ? ' ' + g.opts : '') : g.steam ? 'steam://rungameid/' + g.appid + (g.opts ? ' ' + g.opts : '') : path.basename(g.exe) + (g.opts ? ' ' + g.opts : '') });
+    steps.push({ k: 'launch', label: 'Launching ' + g.name, sub: pack ? 'via ' + pack.label + (jumpTxt ? ' · ' + jumpTxt : '') : viaLauncher ? 'via ' + path.basename(g.launcher) + (g.opts ? ' ' + g.opts : '') : g.steam ? 'steam://rungameid/' + g.appid + (g.opts ? ' ' + g.opts : '') : path.basename(g.exe) + (g.opts ? ' ' + g.opts : '') });
     steps.push({ k: 'run', label: 'Game running' });
 
     const s = session = {
@@ -191,7 +196,7 @@ function createPlayer({ getLoc, accounts, switchTo, send, applyNormal, beforeLau
       if (beforeLaunch && g.steam) beforeLaunch(g, s.logAcct);
 
       if (pack) {
-        await modpacks.launch(pack);
+        await modpacks.launch(pack, jump);
       } else if (viaLauncher) {
         // A launcher such as Content Manager: start it instead of the game. Steam stays signed in,
         // and the game is tracked through Steam's RunningAppID as usual once the launcher starts it.

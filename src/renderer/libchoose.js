@@ -2,6 +2,7 @@
 // with the last one used already picked and "No script" at the bottom. Same look as the Stop question.
 import { html } from './vendor/htm-preact.js';
 import { icon } from './libicons.js';
+import { whereVals, whereOverlay } from './libplaces.js';
 
 const NONE = 'none';
 const fileName = p => String(p || '').split('\\').pop();
@@ -21,7 +22,7 @@ export function chooseVals(app) {
     { id: NONE, name: 'No script', sub: "Play with the game's setup only", none: true, last: g.lastScript === NONE },
   ];
   const close = () => app.setState({ scAsk: null });
-  const go = id => { close(); app.play(A.gid, A.asSid, id || A.pick); };
+  const go = id => { close(); app.play(A.gid, A.asSid, id || A.pick, A.dest); };
   const pick = id => app.setState(s => ({ scAsk: s.scAsk && { ...s.scAsk, pick: id } }));
   const move = d => { const i = rows.findIndex(r => r.id === A.pick); pick(rows[(i + d + rows.length) % rows.length].id); };
   return { name: g.name, cap: app.cardBg(g), rows, pick: A.pick, onPick: pick, move, go, close };
@@ -40,6 +41,7 @@ const focusPicked = el => { if (el) setTimeout(() => { const b = el.querySelecto
 export function classicScriptOverlays(app) {
   const S = app.state;
   if ((S.settings || {}).layout === 'library') return null;
+  if (S.where) { const P = whereVals(app); return P ? html`<div class="sc-cl">${whereOverlay(P)}</div>` : null; }
   if (S.scAsk) { const P = chooseVals(app); return P ? html`<div class="sc-cl">${chooseOverlay(P)}</div>` : null; }
   const L = S.launch, A = L && L.ask, g = L && app.gfind(L.gid);
   if (!A || !g) return null;

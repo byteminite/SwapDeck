@@ -21,6 +21,7 @@ import { firstOverlay, firstDue, startFirst } from './libfirst.js';
 import { libPad } from './libpad.js';
 import { accountsOf } from './libgrid.js';
 import { scriptVals } from './libscripts.js';
+import { loadPlaces, placesCards } from './libplaces.js';
 import { firstPick, classicScriptOverlays } from './libchoose.js';
 import { isScriptGameId, scriptGame, mutScriptGame } from './libscriptsetup.js';
 
@@ -487,6 +488,7 @@ class App extends Component {
       if (S.wnFull) return this.setState({ wnFull: null });
       if (S.lnErr) return this.setState({ lnErr: null });
       if (S.scAsk) return this.setState({ scAsk: null });
+      if (S.where) return this.setState({ where: null });
       if (S.scutMenu) return this.setState({ scutMenu: null });
       if (S.scEdit && !S.menu && !S.acctMenu) return this.setState({ scEdit: null });
       if (S.stopAsk) return this.setState({ stopAsk: null });
@@ -1162,20 +1164,21 @@ class App extends Component {
   openGame(id) {
     this.setState({ gd: id, scEdit: null, gdTab: 'ov', lgTab: 'ov', achSid: null, achAll: false, acctMenu: false, gdKeep: [], gTagDraft: '', tagPop: null, colorFor: null, gInfo: null, gShotAcct: null, gShotMenu: false, gShot: null, gNews: null, gAchMenu: false, gAchAll: null, gFrMenu: false, gCsMenu: false, gCs2Sid: null, cs2: null });
     this.loadGameInfo(id);
+    loadPlaces(this, id);
     this.reloadMonitors();
     api.audioDevices().then(audioDevs => audioDevs && this.setState({ audioDevs }));
   }
 
-  async play(gid, asSid, script) {
+  async play(gid, asSid, script, dest) {
     const g = this.gfind(gid), S = this.state; if (!g) return;
     // Library layout: a game with no account picked plays on an owner, as its card says ("Switches to X").
     if (!asSid && isLibLayout(this) && g.steam && !g.acct) { const own = accountsOf(g), me = this.accts.find(a => a.current); if (own.length && !(me && own.includes(me.id))) asSid = own.find(id => this.find(id)); }
     if (S.launch) { this.toast('warning', 'A game is already running', 'Stop tracking it first, or quit it.'); return; }
     if (g.steam && this.steamState === 'not-found') { this.toast('error', 'Steam not found', 'Set the Steam location in Settings to launch Steam games.', { label: 'Open settings', fn: () => this.openSettings('steam') }); return; }
     // A game with scripts asks which one runs first.
-    if (script === undefined && (g.scripts || []).length) return this.setState({ gd: null, acctMenu: false, hovG: null, lnErr: null, scAsk: { gid, asSid, pick: firstPick(g) } });
+    if (script === undefined && (g.scripts || []).length) return this.setState({ gd: null, acctMenu: false, hovG: null, lnErr: null, scAsk: { gid, asSid, dest, pick: firstPick(g) } });
     this.setState({ gd: null, acctMenu: false, hovG: null, lnErr: null });
-    const r = await api.play(gid, asSid, script);
+    const r = await api.play(gid, asSid, script, dest);
     if (r.install) { this.toast('info', 'Opening Steam to install', g.name + " isn't installed. Steam's install dialog is opening."); return; }
     if (!r.ok && !r.cancelled) {
       if (this.busyToast(r)) return;
@@ -1504,6 +1507,7 @@ class App extends Component {
       gPlaySub: this.updating(g) ? 'Steam finishes the update first' : [a ? 'as ' + a.name : g.steam ? 'current account' : g.pack ? 'in ' + g.pack.label : 'no account', mon ? mon.label : 'default display', res ? res.name : null, g.launcher ? 'via ' + g.launcher.split('\\').pop().replace(/\.exe$/i, '') : null].filter(Boolean).join(' · '),
       onGPlay: () => this.play(g.id), onGdClose: () => { clearInterval(this._gTimer); this.setState({ gd: null, acctMenu: false, menu: null, colorFor: null, gShot: null, gNews: null }); },
       gSteam: g.steam, gNonSteam: !g.steam && !g.pack, gPack: !!g.pack,
+      gPlacesEl: g.pack && !isLibLayout(this) ? html`<div class="sc-cl pl-cl">${placesCards(this, g)}</div>` : null,
       gAcctSet: !!a, gAcctNone: !a, gAcctLabel: a ? a.name : "Don't switch", gAcctIni: a && !a.avatar ? a.ini : '', gAcctBg: a ? avBg(a) : '',
       gAcctSub: a ? a.loginShown + (a.current ? ' · signed in now' : '') : 'Use whoever is signed in' + (cur ? ' (' + cur.name + ')' : ''),
       gAcctBd: S.acctMenu ? 'rgba(var(--accent-rgb),.55)' : 'rgba(var(--fg-rgb),.1)',

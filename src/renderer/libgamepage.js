@@ -36,6 +36,7 @@ export function gamePage(P) {
   const tabs = html`<div class="gp-tabs" role="tablist">${P.tabs.map(t => html`<button class=${'gp-tab' + (t.on ? ' on' : '')} role="tab" aria-selected=${t.on} onClick=${t.pick}>${t.label}</button>`)}<i class="tab-ink" aria-hidden="true"></i></div>`;
   const body = P.tab === 'ach' && P.achEl ? P.achEl
     : P.tab === 'setup' ? (P.setupEl || html`<div class="gp-soon">Setup for this game is next in the build.</div>`)
-      : P.ov ? html`<div class="gp-ov">${gameOverview(P.ov)}</div>` : html`<div class="gp-soon">${P.noOvText}</div>`;
+      : P.ov ? html`<div class="gp-ov">${gameOverview(P.ov)}</div>`
+        : P.placesEl ? html`<div class="gp-ov">${P.placesEl}<div class="su-hint pl-foot">${P.noOvText}</div></div>` : html`<div class="gp-soon">${P.noOvText}</div>`;
   return html`<div class="gp">${header(P)}${banner(P)}${tabs}${body}</div>`;
 }

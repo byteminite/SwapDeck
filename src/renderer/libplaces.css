@@ -1,0 +1,36 @@
+/* Minecraft modpacks: worlds and servers on a pack's Overview, the cover's Where to? button and its chooser. */
+.pl{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:12px;align-items:start}
+.pl-n{flex:none;font:500 11.5px 'Geist',sans-serif;font-style:normal;color:var(--text-subtle)}
+.pl-row{display:flex;align-items:center;gap:12px;padding:9px 10px;border-radius:12px;border:1px solid var(--ls-line);margin-bottom:8px}
+.pl-row:hover{border-color:var(--ls-line-strong)}
+.pl-thumb{width:56px;height:56px;flex:none;border-radius:10px;background-size:cover;background-position:center;image-rendering:pixelated;box-shadow:inset 0 0 0 1px rgba(255,255,255,.08)}
+.pl-thumb.sm{width:40px;height:40px;border-radius:8px}
+.pl-sic{width:40px;height:40px;flex:none;border-radius:9px;background-size:cover;image-rendering:pixelated}
+.pl-thumb.none,.pl-sic.none{display:grid;place-items:center;background:var(--ls-surface-2);color:var(--text-muted)}
+.pl-m{flex:1;min-width:0}
+.pl-m b{display:flex;align-items:center;gap:7px;font:650 13.5px 'Geist',sans-serif;color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pl-addr{display:block;margin-top:2px;font:500 11px 'Geist Mono',monospace;color:var(--text-subtle);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pl-tags{display:flex;gap:5px;flex-wrap:wrap;margin-top:5px}
+.pl-tg{font:700 9.5px 'Geist',sans-serif;letter-spacing:.06em;text-transform:uppercase;padding:3px 7px;border-radius:99px;background:var(--ls-surface-2);color:var(--text-muted)}
+.pl-tg.c{background:rgba(var(--accent-rgb),.14);color:var(--accent-strong)}
+.pl-tg.s{background:rgba(126,232,166,.14);color:var(--ls-good)}
+.pl-tg.h{background:rgba(255,154,139,.15);color:var(--bad-fg)}
+.pl-r{flex:none;text-align:right}
+.pl-r b{display:block;font:600 12px 'Geist',sans-serif;color:var(--text)}
+.pl-r span{font:500 11px 'Geist',sans-serif;color:var(--text-subtle)}
+.pl-r .pl-no{font-style:italic}
+.pl-btn{display:inline-flex;align-items:center;gap:6px}
+.pl-btn.ic{width:32px;padding:0;justify-content:center}
+.pl-go{display:inline-flex;align-items:center;gap:6px;height:32px;padding:0 13px;flex:none;border-radius:99px;border:0;background:var(--accent);color:var(--accent-contrast);font:600 12px 'Geist',sans-serif;cursor:pointer;white-space:nowrap}
+.pl-go svg polygon{fill:currentColor}
+.pl-go:hover{filter:brightness(1.07)}
+.pl-go:active{transform:scale(.96)}
+.pl-note{display:flex;gap:10px;align-items:flex-start;margin-top:10px;padding:10px 12px;border-radius:12px;background:rgba(var(--fg-rgb),.04);font:500 11.5px/1.5 'Geist',sans-serif;color:var(--text-subtle)}
+.pl-note svg{flex:none;margin-top:1px}
+.pl-foot{margin-top:14px}
+.pl-go:focus-visible,.pl-btn:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.ls .lg-ab.where{background:rgba(var(--accent-rgb),.92);border-color:transparent;color:var(--accent-contrast)}
+.sa .su-k{margin:10px 0 6px}
+.sa .pl-o{padding:10px 12px;gap:12px}
+@media (max-width:1050px){.pl{grid-template-columns:minmax(0,1fr)}}
+.pl-cl{padding:14px 26px 0}

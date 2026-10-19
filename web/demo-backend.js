@@ -85,6 +85,27 @@
   ];
 
   // ---- library ----
+
+  // Minecraft packs (F-008): made-up worlds and servers. Modrinth packs can start straight into them.
+  const land = (sky, top, ground) => 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" shape-rendering="crispEdges"><rect width="16" height="16" fill="' + sky + '"/><path d="M0 10h3V9h3v1h4V8h3v2h3v6H0z" fill="' + top + '"/><path d="M0 11h16v5H0z" fill="' + ground + '"/><path d="M3 3h4v1H3zM10 4h3v1h-3z" fill="#fff"/></svg>');
+  const PLACES = {
+    'Fabulously Optimized': {
+      worlds: [
+        { folder: 'Survival with Pixel', name: 'Survival with Pixel', mode: 'Survival', cheats: false, hardcore: false, version: '1.21.4', lastPlayed: now - 3 * D, icon: land('#7fb2ff', '#4f8a3a', '#7a5532') },
+        { folder: 'Creative build', name: 'Creative build', mode: 'Creative', cheats: true, hardcore: false, version: '1.21.4', lastPlayed: now - 19 * D, icon: land('#f4b26b', '#c9a24a', '#8a6a3a') },
+        { folder: 'One life', name: 'One life', mode: 'Survival', cheats: false, hardcore: true, version: '1.21.1', lastPlayed: now - 64 * D, icon: null },
+      ],
+      servers: [
+        { addr: 'play.cubecraft.net', name: 'CubeCraft', saved: true, lan: false, lastPlayed: now - 1 * D - 2 * 3600e3, days: 9, icon: null },
+        { addr: '192.168.1.20', name: '192.168.1.20', saved: false, lan: true, lastPlayed: now - 6 * D, days: 2, icon: null },
+        { addr: 'mc.hypixel.net', name: 'Hypixel', saved: true, lan: false, lastPlayed: 0, days: 0, icon: null },
+      ],
+    },
+    'All the Mods 10': {
+      worlds: [{ folder: 'New World', name: 'New World', mode: 'Survival', cheats: false, hardcore: false, version: '1.21.1', lastPlayed: now - 6 * D, icon: land('#9ad0ff', '#3f7a35', '#6b4a2b') }],
+      servers: [{ addr: 'atm10.example.net', name: 'ATM10 with friends', saved: true, lan: false, lastPlayed: now - 9 * D, days: 4, icon: null }],
+    },
+  };
   const CDN = 'https://cdn.cloudflare.steamstatic.com/steam/apps/';
   const STEAMDIR = 'C:\\Program Files (x86)\\Steam\\steamapps\\common\\';
   const game = (appid, name, folder, acct, hours, ago, o = {}) => ({
@@ -249,7 +270,7 @@
 
   // As main's beforelaunch.withSetup: a script with Custom options plays with its own setup on top of the game's.
   const withSetup = (g, sc) => { const c = sc && sc.own && sc.custom; if (!c) return g; const out = { ...g }; for (const k of ['acct', 'display', 'audio', 'apps', 'opts', 'launcher']) if (k in c) out[k] = k === 'display' ? { ...g.display, ...c.display } : c[k]; return out; };
-  async function play(id, asSid, choice) {
+  async function play(id, asSid, choice, dest) {
     const base = findGame(id); if (!base) return { ok: false, error: 'Game not found.' };
     if (session) return { ok: false, code: 'RUNNING', error: 'A game is already running. Stop tracking it first.' };
     const list = base.scripts || [], want = choice || base.lastScript, sc = choice === 'none' ? null : list.find(s => s.id === want) || null;
@@ -269,7 +290,8 @@
     if (dev) steps.push({ k: 'audio', label: 'Setting sound', sub: dev.name });
     if (g.apps.length) steps.push({ k: 'apps', label: 'Starting companion apps', sub: g.apps.map(x => x.path.split('\\').pop().replace(/\.exe$/i, '')).join(', ') });
     if (sc) steps.push({ k: 'script', label: 'Running ' + sc.name, sub: sc.path.split(String.fromCharCode(92)).pop() + (sc.args ? ' ' + sc.args : '') });
-    steps.push({ k: 'launch', label: 'Launching ' + g.name, sub: (g.launcher ? 'via ' + g.launcher.split('\\').pop() : g.steam ? 'steam://rungameid/' + g.appid : g.exe.split('\\').pop()) + (g.opts ? ' ' + g.opts : '') });
+    const jump = dest && g.pack && g.pack.launcher === 'modrinth' ? (dest.world ? ' · ' + dest.world : dest.server ? ' · joining ' + dest.server : '') : '';
+    steps.push({ k: 'launch', label: 'Launching ' + g.name, sub: g.pack ? 'via ' + g.pack.label + jump : (g.launcher ? 'via ' + g.launcher.split('\\').pop() : g.steam ? 'steam://rungameid/' + g.appid : g.exe.split('\\').pop()) + (g.opts ? ' ' + g.opts : '') });
     steps.push({ k: 'run', label: 'Game running' });
     session = { gid: id, steps, step: 0, running: false, mon: mon ? mon.id : null, res: res ? resTxt : null, changed: !!(mon || res), mode: g.display.mode, restore: g.display.restore, acct: acct ? acct.sid : null, script: sc ? sc.name : null, scriptId: sc ? sc.id : list.length ? 'none' : null, start: 0, logAcct: acct ? acct.sid : g.steam ? active : 'local', setup: { disp: mon ? mon.label : null, res: res ? res.name : null, snd: dev ? dev.name : null, apps: g.apps.map(x => x.path.split('\\').pop().replace(/\.exe$/i, '')), script: sc ? sc.name : null } };
     const me = session;
@@ -420,8 +442,10 @@
       return id;
     },
     libRemoveCustom: async () => null, libRestoreCustom: async () => null,
-    play: (id, asSid, script) => play(String(id), asSid || null, script),
+    play: (id, asSid, script, dest) => play(String(id), asSid || null, script, dest),
     libPickScript: async () => no('Choosing files'),
+    packPlaces: async id => { const g = findGame(id); const P = g && g.pack && PLACES[g.name]; return g && g.pack ? { ...clone(P || { worlds: [], servers: [] }), canJump: g.pack.launcher === 'modrinth', launcher: g.pack.launcher } : null; },
+    openWorld: async () => { no('Opening folders'); return { ok: true }; },
     testScript: async () => { await wait(1400); return { ok: true, ms: 1400 }; },
     scriptDecide: async () => ({ ok: true }),
     gameFolder: async () => no('Folders'),

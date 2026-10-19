@@ -1,5 +1,6 @@
 // Props for the Library layout's My games page, built from the App component's state.
 import { SUBS, SORTS, SOURCES, accountsOf, applyFilters, sortGames, subCounts, tagCounts, acctCounts, srcCounts } from './libgrid.js';
+import { whereButton, openWhere } from './libplaces.js';
 import { updateBadge } from './updatebadge.js';
 import { openTags } from './libtags.js';
 import { openGameMenu } from './libmenu.js';
@@ -40,6 +41,7 @@ export function card(app, g, me, L) {
     playLabel: g.installed ? 'Play' : 'Install', playIc: g.installed ? 'play' : 'download',
     onOpen: () => app.openGame(g.id), onInfo: stop(() => app.openGame(g.id)), onPlay: stop(() => app.play(g.id)), onFav: stop(() => app.toggleFav(g.id)),
     onKey: e => { if (e.key === 'Enter' && e.target === e.currentTarget) { e.preventDefault(); e.ctrlKey ? app.play(g.id) : app.openGame(g.id); } },
+    where: whereButton(g) && !run, onWhere: stop(() => openWhere(app, g.id)),
     onMenu: e => openGameMenu(app, g.id, e),
   };
 }

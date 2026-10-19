@@ -90,15 +90,25 @@ function scan(enabled = true) {
 }
 const iconOf = key => { const p = (cache || scan()).find(x => x.id.endsWith(':' + key)); return p && exists(p.icon) ? p.icon : null; };
 
-// Start a pack exactly as the launcher's own desktop shortcut would.
-function launch(p) {
+// A world or server to start straight into (Modrinth only: its launch link takes them, the others' don't).
+const SERVER_ADDR = /^[A-Za-z0-9.\-]{1,253}(:\d{1,5})?$/;
+function destQuery(p, dest) {
+  if (!dest || p.launcher !== 'modrinth') return '';
+  if (dest.server && SERVER_ADDR.test(dest.server)) return '?server=' + encodeURIComponent(dest.server);
+  if (dest.world && typeof dest.world === 'string' && dest.world.length < 200) return '?singleplayer_world=' + encodeURIComponent(dest.world);
+  return '';
+}
+const canJump = p => p.launcher === 'modrinth';
+
+// Start a pack exactly as the launcher's own desktop shortcut would, optionally straight into a world or server.
+function launch(p, dest) {
   if (p.launcher === 'curseforge') {
     if (!GUID.test(p.packId)) throw new Error("This pack's id doesn't look right.");
     return shell.openExternal('curseforge://launch-game?instanceId=' + p.packId + '&gameId=432');
   }
   if (!safeId(p.packId) || !exists(p.exe)) throw new Error(LAUNCHERS[p.launcher].label + " isn't installed where SwapDeck expects it.");
   const args = p.launcher === 'modrinth'
-    ? ['modrinth://launch/instance/' + encodeURIComponent(p.packId).replace(/%3A/gi, ':')]
+    ? ['modrinth://launch/instance/' + encodeURIComponent(p.packId).replace(/%3A/gi, ':') + destQuery(p, dest)]
     : ['--launch', p.packId];
   const c = spawn(p.exe, args, { cwd: path.dirname(p.exe), detached: true, stdio: 'ignore', windowsHide: false });
   c.on('error', () => {});
@@ -120,4 +130,4 @@ function findGame(folder) {
 }
 const alive = pid => { try { process.kill(pid, 0); return true; } catch (e) { return e.code === 'EPERM'; } };
 
-module.exports = { scan, iconOf, launch, findGame, alive, safeId, LAUNCHERS };
+module.exports = { scan, iconOf, launch, findGame, alive, safeId, LAUNCHERS, destQuery, canJump, SERVER_ADDR };

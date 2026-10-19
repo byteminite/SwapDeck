@@ -1,6 +1,7 @@
 // Library layout: the right-click menu on a game (cover, row or search result). Sub-lists (Play as, Set account,
 // Tags) open in place with a Back row, so the menu never runs off the screen.
 import { html } from './vendor/htm-preact.js';
+import { whereButton, openWhere } from './libplaces.js';
 import { icon } from './libicons.js';
 import { accountsOf } from './libgrid.js';
 import { openArt } from './libart.js';
@@ -33,6 +34,7 @@ function items(app, g) {
   const owners = accountsOf(g).map(id => app.find(id)).filter(Boolean);
   return [
     { label: run ? 'Running' : g.installed ? 'Play' : 'Install', ic: g.installed ? 'play' : 'download', off: run, run: close(() => app.play(g.id)) },
+    whereButton(g) && !run ? { label: 'Play in…', ic: 'globe', run: () => openWhere(app, g.id) } : null,
     g.steam && g.installed && app.accts.length > 1 && !run ? { label: 'Play as', ic: 'users', more: true, run: sub('as') } : null,
     { label: 'Open page', ic: 'info', run: close(() => app.openGame(g.id)) },
     { sep: true },
