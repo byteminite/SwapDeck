@@ -13,6 +13,8 @@ const audio = require('./audio');
 const { closeGame, targetOf } = require('./closegame');
 const library = require('./library');
 const modpacks = require('./modpacks');
+const epic = require('./epic');
+const { watchEpic } = require('./epicwatch');
 const beforelaunch = require('./beforelaunch');
 const mcworlds = require('./mcworlds');
 
@@ -39,6 +41,7 @@ function createPlayer({ getLoc, accounts, switchTo, send, applyNormal, beforeLau
     if (!s) return;
     session = null;
     clearInterval(s.timer);
+    if (s.stopWatch) s.stopWatch();
     if (s.decide) s.decide('cancel');
     let restored = false, restoreErr = null;
     if (s.saved && s.restore) {
@@ -52,8 +55,8 @@ function createPlayer({ getLoc, accounts, switchTo, send, applyNormal, beforeLau
     for (const name of s.closeOnEnd) closeApp(name);
     const cfg = store.gameCfg(s.gid);
     const ms = s.runningAt ? Date.now() - s.runningAt : 0;
-    // Steam games and modpacks count from when the game itself was seen running, not from the launch.
-    const played = s.steam || s.pack ? (s.seenAt ? Date.now() - s.seenAt : 0) : ms;
+    // Steam, modpack and Epic games count from when the game itself was seen running, not from the launch.
+    const played = s.steam || s.pack || s.epic ? (s.seenAt ? Date.now() - s.seenAt : 0) : ms;
     store.setGameCfg(s.gid, { lastPlayed: Date.now(), playMs: (cfg.playMs || 0) + (s.steam ? 0 : played) });
     if (s.logAcct && played > 0) store.addPlay(s.logAcct, s.gid, played, s.setup);
     send('launch-end', { gid: s.gid, reason, error: error || null, restored, restoreErr, hadMon: !!s.saved, restoreOn: s.restore, monId: s.monId, res: s.resTxt });
@@ -74,9 +77,12 @@ function createPlayer({ getLoc, accounts, switchTo, send, applyNormal, beforeLau
     if (g.steam && !g.installed) { await shell.openExternal('steam://install/' + g.appid); return { ok: true, install: true }; }
     if (g.steam && !loc.exe) return { ok: false, code: 'NOT_FOUND', error: 'Steam not found' };
     if (g.pack && !g.installed) return { ok: false, error: "This modpack's folder is gone. It may have been deleted in " + g.pack.label + '.' };
+    if (g.epic && !g.installed) return { ok: false, error: "This game isn't installed any more. Install it again in the Epic Games Launcher." };
     if (!g.steam && !g.installed) return { ok: false, error: 'The game\'s .exe is missing: ' + g.exe };
     const pack = g.pack ? modpacks.scan().find(p => p.id === g.id) : null;
     if (g.pack && !pack) return { ok: false, error: g.pack.label + " doesn't list this modpack any more." };
+    const epicGame = g.epic ? epic.scan().find(e => e.id === g.id) : null;
+    if (g.epic && !epicGame) return { ok: false, error: "The Epic Games Launcher doesn't list this game any more." };
     // Where to? (F-008): a Modrinth pack can start straight into one of its worlds or onto a server.
     const jump = pack && modpacks.canJump(pack) && dest ? (dest.world && mcworlds.worldFolder(pack.folder, dest.world) ? { world: dest.world }
       : dest.server && modpacks.SERVER_ADDR.test(dest.server) ? { server: dest.server } : null) : null;
@@ -129,11 +135,11 @@ function createPlayer({ getLoc, accounts, switchTo, send, applyNormal, beforeLau
     // The script runs after the apps, and the game waits for it.
     if (script) steps.push({ k: 'script', label: 'Running ' + script.name, sub: path.basename(script.path) + (script.args ? ' ' + script.args : '') });
     const viaLauncher = g.steam && !!g.launcher;
-    steps.push({ k: 'launch', label: 'Launching ' + g.name, sub: pack ? 'via ' + pack.label + (jumpTxt ? ' · ' + jumpTxt : '') : viaLauncher ? 'via ' + path.basename(g.launcher) + (g.opts ? ' ' + g.opts : '') : g.steam ? 'steam://rungameid/' + g.appid + (g.opts ? ' ' + g.opts : '') : path.basename(g.exe) + (g.opts ? ' ' + g.opts : '') });
+    steps.push({ k: 'launch', label: 'Launching ' + g.name, sub: pack ? 'via ' + pack.label + (jumpTxt ? ' · ' + jumpTxt : '') : epicGame ? 'via the Epic Games Launcher' : viaLauncher ? 'via ' + path.basename(g.launcher) + (g.opts ? ' ' + g.opts : '') : g.steam ? 'steam://rungameid/' + g.appid + (g.opts ? ' ' + g.opts : '') : path.basename(g.exe) + (g.opts ? ' ' + g.opts : '') });
     steps.push({ k: 'run', label: 'Game running' });
 
     const s = session = {
-      gid: id, appid: g.appid, steam: g.steam, pack: !!pack, steps, step: 0, running: false,
+      gid: id, appid: g.appid, steam: g.steam, pack: !!pack, epic: !!epicGame, stopWatch: null, steps, step: 0, running: false,
       monId: needD ? mon.id : null, resTxt: needR ? resTxt : null, changed: needD || needR, mode: g.display.mode, restore: g.display.restore, acct: acc ? acc.sid : null,
       saved: null, runningAt: 0, timer: null, seenAt: 0, prevAudio: null, closeOnEnd: [], script: script ? script.name : null, scriptId: script ? script.id : (g.scripts || []).length ? 'none' : null, ask: null, decide: null,
       logAcct: acc ? acc.sid : g.steam ? st.activeSid || null : 'local',
@@ -197,6 +203,8 @@ function createPlayer({ getLoc, accounts, switchTo, send, applyNormal, beforeLau
 
       if (pack) {
         await modpacks.launch(pack, jump);
+      } else if (epicGame) {
+        await epic.launch(epicGame);
       } else if (viaLauncher) {
         // A launcher such as Content Manager: start it instead of the game. Steam stays signed in,
         // and the game is tracked through Steam's RunningAppID as usual once the launcher starts it.
@@ -227,6 +235,12 @@ function createPlayer({ getLoc, accounts, switchTo, send, applyNormal, beforeLau
       emit(s);
 
       if (pack) watchPack(s, pack);
+      if (epicGame) s.stopWatch = watchEpic({
+        folder: epicGame.folder, isCurrent: () => session === s,
+        onSeen: () => { if (!s.seenAt) s.seenAt = Date.now(); },
+        onGone: () => end('exit'),
+        onNotSeen: () => send('notice', { type: 'info', title: "SwapDeck can't see " + g.name + ' running yet', msg: "The Epic Games Launcher may still be signing in or updating it. If it didn't start, press Stop to put your display and sound back." }),
+      });
       if (g.steam) {
         // Steam reports the running game in the registry (RunningAppID). Wait for it to appear, then to go away.
         let seen = false, gone = 0;
@@ -314,7 +328,8 @@ function createPlayer({ getLoc, accounts, switchTo, send, applyNormal, beforeLau
     // SwapDeck couldn't reach it, so say that instead of reporting it closed.
     if (r.already) {
       const reg = s.steam ? await steam.readSteamReg().catch(() => null) : null;
-      const stillOn = s.steam ? !!reg && String(reg.runningAppId) === String(s.appid) : true;
+      // Epic games are found by their whole install folder, so nothing found there means it has closed.
+      const stillOn = s.steam ? !!reg && String(reg.runningAppId) === String(s.appid) : !s.epic;
       if (stillOn) r = { ok: false, error: "SwapDeck can't reach its window (anti-cheat or admin rights can block it). Close it from the game." };
     }
     if (session === s) await end(r.ok ? 'closed' : 'stopped');

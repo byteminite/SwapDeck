@@ -37,6 +37,8 @@ contextBridge.exposeInMainWorld('api', {
   vaultAutoUnlock: on => invoke('vault:autounlock', on),
   libList: () => invoke('lib:list'),
   packsFound: () => invoke('packs:found'),
+  epicFound: () => invoke('epic:found'),
+  epicArt: () => invoke('epic:art'),
   libSet: (id, patch) => invoke('lib:set', id, patch),
   libAddSteamGame: (appid, name) => invoke('lib:addSteamGame', appid, name),
   openSteamPage: (kind, appid) => invoke('steam:page', kind, appid),

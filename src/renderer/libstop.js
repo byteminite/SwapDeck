@@ -43,7 +43,7 @@ export function stopVals(app) {
   if (!T) return null;
   const g = app.gfind(T.gid), r = T.result, closeFailed = T.mode === 'close' && r && !r.ok;
   const done = () => app.setState({ stopping: null });
-  return { ask: false, name: T.name, hero: g ? (g.steam && g.hero ? 'url("' + g.hero + '") center ' + (g.heroPos ?? 30) + '%/cover no-repeat,' + app.gradOf(g) : app.cardBg(g)) : '#111',
+  return { ask: false, name: T.name, hero: g ? ((g.steam || g.epic) && g.hero ? 'url("' + g.hero + '") center ' + (g.heroPos ?? 30) + '%/cover no-repeat,' + app.gradOf(g) : app.cardBg(g)) : '#111',
     phase: T.phase, mode: T.mode, items: T.items, closeFailed, error: r && r.error,
     title: T.phase === 'work' ? (T.mode === 'close' ? 'Closing ' + T.name : 'Putting things back') : closeFailed ? T.name + " didn't close" : 'All back to normal',
     sub: T.phase === 'work' ? (T.mode === 'close' ? 'Then SwapDeck puts everything back.' : T.name + ' keeps running. SwapDeck is just tidying up.')

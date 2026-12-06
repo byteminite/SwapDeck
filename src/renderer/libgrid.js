@@ -3,9 +3,9 @@
 
 export const SUBS = [['all', 'All games'], ['inst', 'Installed'], ['ni', 'Not installed'], ['never', 'Never played']];
 export const SORTS = [['recent', 'Last played'], ['hours', 'Most played'], ['name', 'Name']];
-export const SOURCES = [['all', 'All sources'], ['steam', 'Steam'], ['ns', 'Non-Steam'], ['mc', 'Minecraft']];
-// Minecraft modpacks are their own source, so Non-Steam means the games you added yourself.
-const SRC_OF = g => g.steam ? 'steam' : g.pack ? 'mc' : 'ns';
+export const SOURCES = [['all', 'All sources'], ['steam', 'Steam'], ['epic', 'Epic Games'], ['ns', 'Non-Steam'], ['mc', 'Minecraft']];
+// Minecraft modpacks and Epic games are their own sources, so Non-Steam means the games you added yourself.
+const SRC_OF = g => g.steam ? 'steam' : g.pack ? 'mc' : g.epic ? 'epic' : 'ns';
 
 // Accounts that can play a game: the picked one, else every owner SwapDeck knows about.
 export const accountsOf = g => (g.acct ? [g.acct] : (g.owners || []));
@@ -49,5 +49,5 @@ export function acctCounts(games, f, ids) {
 
 export function srcCounts(games, f) {
   const base = applyFilters(games, f, 'src');
-  return { all: base.length, ...Object.fromEntries(['steam', 'ns', 'mc'].map(k => [k, base.filter(g => SRC_OF(g) === k).length])) };
+  return { all: base.length, ...Object.fromEntries(['steam', 'epic', 'ns', 'mc'].map(k => [k, base.filter(g => SRC_OF(g) === k).length])) };
 }

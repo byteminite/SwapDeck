@@ -46,7 +46,7 @@ export function libSpotVals(app) {
   const close = () => app.setState({ lsSpot: false });
   const game = id => { const g = app.gfind(id), c = card(app, g, me, L);
     const st = c.flag && c.flag.label !== 'Non-Steam' ? c.flag.label : played(g.lastPlayed);
-    return { name: g.name, cap: app.cardBg(g), hero: g.steam && g.hero ? 'url("' + g.hero + '") center 30%/cover no-repeat,' + app.gradOf(g) : app.cardBg(g), line: c.hint + ' · ' + st, why: r.why[id],
+    return { name: g.name, cap: app.cardBg(g), hero: (g.steam || g.epic) && g.hero ? 'url("' + g.hero + '") center 30%/cover no-repeat,' + app.gradOf(g) : app.cardBg(g), line: c.hint + ' · ' + st, why: r.why[id],
       playLabel: c.flag && c.flag.cls === 'run' ? 'Running' : c.playLabel, playIc: c.playIc,
       menu: e => { close(); openGameMenu(app, g.id, e); },
       run: () => { remember(g.name); close(); app.openGame(g.id); }, play: () => { remember(g.name); close(); app.play(g.id); } }; };

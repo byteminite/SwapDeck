@@ -64,7 +64,7 @@ export function libRecentVals(app) {
   const accts = app.accts.map(a => { const mine = week.filter(s => s.sid === a.id), live = L && L.running && L.acct === a.id && app.gfind(L.gid);
     return { name: a.name, ini: a.avatar ? '' : a.ini, bg: avBg(a), cur: a.current, line: live ? 'Playing ' + live.name + ' now' : mine.length ? app.gfind(mine[0].gid).name + ' · ' + fmt(mine.reduce((t, s) => t + s.ms, 0)) + ' this week' : 'Not played this week', liveOn: !!live, swOff: !!L, sw: () => app.switchTo(a.id) }; });
   return {
-    hero: H && { name: H.g.name, bg: H.g.steam && H.g.hero ? 'url("' + H.g.hero + '") center/cover no-repeat,' + app.gradOf(H.g) : app.cardBg(H.g), live: H.live, label: H.label, text: H.text,
+    hero: H && { name: H.g.name, bg: (H.g.steam || H.g.epic) && H.g.hero ? 'url("' + H.g.hero + '") center/cover no-repeat,' + app.gradOf(H.g) : app.cardBg(H.g), live: H.live, label: H.label, text: H.text,
       onPlay: () => app.play(H.g.id), onShow: () => app.setState(s => ({ launch: s.launch && { ...s.launch, hidden: false } })), onStop: () => libStop(app), onOpen: () => app.openGame(H.g.id) },
     jump, rows, sessN: week.length, sessT: fmt(week.reduce((t, s) => t + s.ms, 0)),
     week: { mode, total: mode === 'h' ? total.toFixed(1) + ' h' : String(total), sub: mode === 'h' ? 'played through SwapDeck' : 'sessions', bars: vals.map((v, i) => ({ h: Math.max(4, v / max * 78), today: i === 6, label: new Date(days[i]).toLocaleDateString('en-GB', { weekday: 'short' }), v: mode === 'h' ? (v ? v.toFixed(1) : '') : (v || '') })),

@@ -6,6 +6,8 @@ const path = require('path');
 const steam = require('./steam');
 const store = require('./store');
 const modpacks = require('./modpacks');
+const epic = require('./epic');
+const epicart = require('./epicart');
 
 const CDN = 'https://cdn.cloudflare.steamstatic.com/steam/apps/';
 const steamId = appid => 'steam:' + appid;
@@ -104,7 +106,27 @@ function build(dir) {
       lastPlayed: Math.max(p.lastPlayed, cfg.lastPlayed || 0), hours: Math.round(Math.max(p.secs * 1000, cfg.playMs || 0) / 360000) / 10,
     });
   }
+  out.push(...epicGames());
   return out;
+}
+
+// Epic Games Launcher games the user added. Pictures: your own, else the Epic Store's, else the game's icon.
+function epicGames() {
+  const added = new Set(store.settings().epicAdded || []);
+  return epic.scan(store.settings().showEpic !== false).filter(x => added.has(x.id)).map(e => {
+    const cfg = store.gameCfg(e.id), key = epic.keyOf(e.id), own = f => 'sdimg://cover/' + encodeURIComponent(f);
+    const storeCover = epicart.has(key, 'cover'), icon = !storeCover && epicart.has(key, 'icon');
+    return {
+      id: e.id, steam: false, epic: { label: e.label }, name: e.name, exe: e.exe, installed: fs.existsSync(e.exe), folder: e.folder,
+      acct: null, opts: '', display: cfg.display, audio: cfg.audio, apps: cfg.apps, scripts: cfg.scripts || [], lastScript: cfg.lastScript || null, tags: tagsOf(cfg), fav: !!cfg.fav, note: typeof cfg.note === 'string' ? cfg.note : '',
+      img: cfg.artCover ? own(cfg.artCover) : storeCover ? 'sdimg://epic/' + key + '/cover' : icon ? 'sdimg://epic/' + key + '/icon' : null,
+      // Only the icon was found: cards show it small on the game's colours, like a modpack's.
+      iconArt: !cfg.artCover && icon, iconMode: 'gen',
+      hero: cfg.artHero ? own(cfg.artHero) : epicart.has(key, 'hero') ? 'sdimg://epic/' + key + '/hero' : null,
+      artCover: !!cfg.artCover, artHero: !!cfg.artHero, heroPos: Number.isFinite(cfg.heroPos) ? cfg.heroPos : 30,
+      lastPlayed: cfg.lastPlayed || 0, hours: Math.round((cfg.playMs || 0) / 360000) / 10,
+    };
+  });
 }
 
 // Remember the name of configured Steam games so they can still be listed after uninstalling.

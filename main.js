@@ -26,6 +26,8 @@ const uiscale = require('./src/main/uiscale');
 const connected = require('./src/main/connected');
 const gameinfo = require('./src/main/gameinfo');
 const modpacks = require('./src/main/modpacks');
+const epic = require('./src/main/epic');
+const epicart = require('./src/main/epicart');
 const achievements = require('./src/main/achievements');
 
 // Local Steam library art and custom covers are served to the UI through sdimg://
@@ -467,6 +469,8 @@ function ipc() {
     if ('showPacks' in patch) allowed.showPacks = !!patch.showPacks;
     // Modpacks the user added to the Library, and the ones SwapDeck already offered (so only new ones are offered again).
     for (const k of ['packsAdded', 'packsSeen']) if (Array.isArray(patch[k])) allowed[k] = [...new Set(patch[k].filter(x => typeof x === 'string' && /^mc:(modrinth|curseforge|prism):[0-9a-f]{16}$/.test(x)))].slice(0, 500);
+    if ('showEpic' in patch) allowed.showEpic = !!patch.showEpic;
+    for (const k of ['epicAdded', 'epicSeen']) if (Array.isArray(patch[k])) allowed[k] = [...new Set(patch[k].filter(x => typeof x === 'string' && /^epic:[0-9a-f]{16}$/.test(x)))].slice(0, 1000);
     if ('darkBase' in patch) allowed.darkBase = patch.darkBase === 'oled' ? 'oled' : 'dark';
     if ('stopPref' in patch) allowed.stopPref = ['ask', 'track', 'close'].includes(patch.stopPref) ? patch.stopPref : 'ask';
     if ('libStart' in patch) allowed.libStart = ['games', 'recent', 'fav', 'upd'].includes(patch.libStart) ? patch.libStart : 'games';
@@ -629,6 +633,18 @@ function ipc() {
   ipcMain.handle('lib:list', () => library.build(loc.dir));
   // Every modpack the launchers have, added or not, for the review list (nothing here changes the Library).
   ipcMain.handle('packs:found', () => { const added = new Set(store.settings().packsAdded || []); return modpacks.scan(store.settings().showPacks !== false).map(p => ({ id: p.id, name: p.name, label: p.label, icon: p.icon ? 'sdimg://pack/' + p.id.split(':')[2] : null, added: added.has(p.id) })); });
+  // Every game the Epic Games Launcher has installed, added or not, for the review list. Icons are read from the .exe.
+  const epicOn = () => store.settings().showEpic !== false;
+  ipcMain.handle('epic:found', async () => {
+    const added = new Set(store.settings().epicAdded || []), list = epic.scan(epicOn());
+    await Promise.all(list.map(g => epicart.saveIcon(g, epic.keyOf(g.id)).catch(() => {})));
+    return list.map(g => ({ id: g.id, name: g.name, label: g.label, icon: epicart.has(epic.keyOf(g.id), 'icon') ? 'sdimg://epic/' + epic.keyOf(g.id) + '/icon' : null, added: added.has(g.id) }));
+  });
+  // Store covers for the Epic games in the Library that don't have them yet. Answers how many got new pictures.
+  ipcMain.handle('epic:art', () => {
+    const added = new Set(store.settings().epicAdded || []);
+    return epicart.ensure(epic.scan(epicOn()).filter(g => added.has(g.id)), epic.keyOf).catch(() => 0);
+  });
   ipcMain.handle('lib:addSteamGame', (_, appid, name) => {
     if (!isAppid(appid)) return null;
     const id = 'steam:' + appid;
@@ -679,8 +695,8 @@ function ipc() {
     if ('note' in patch) allowed.note = String(patch.note || '').slice(0, 1000);
     // Change artwork (Steam games): only files lib:pickImage copied into the covers folder, or null to go back.
     const artFile = v => typeof v === 'string' && /^c\d{10,16}\.(jpg|jpeg|png|webp)$/.test(v) ? v : null;
-    if ((g.steam || g.pack) && 'artCover' in patch) allowed.artCover = artFile(patch.artCover);
-    if ((g.steam || g.pack) && 'artHero' in patch) allowed.artHero = artFile(patch.artHero);
+    if ((g.steam || g.pack || g.epic) && 'artCover' in patch) allowed.artCover = artFile(patch.artCover);
+    if ((g.steam || g.pack || g.epic) && 'artHero' in patch) allowed.artHero = artFile(patch.artHero);
     if ('heroPos' in patch) allowed.heroPos = Math.max(0, Math.min(100, Math.round(Number(patch.heroPos) || 0)));
     if (Array.isArray(patch.scripts)) allowed.scripts = cleanScriptsOf(g, patch.scripts);
     library.setCfg(g, allowed);
@@ -748,7 +764,7 @@ function ipc() {
   });
   // Right-click > Open folder: the game's install folder (Steam) or the folder its .exe is in.
   ipcMain.handle('game:folder', (_, id) => {
-    const g = findGame(String(id)), dir = g && (g.steam || g.pack ? g.folder : g.exe && path.dirname(g.exe));
+    const g = findGame(String(id)), dir = g && (g.steam || g.pack || g.epic ? g.folder : g.exe && path.dirname(g.exe));
     if (!dir || !fs.existsSync(dir)) return { ok: false };
     shell.openPath(dir);
     return { ok: true };
@@ -1141,6 +1157,7 @@ if (!app.requestSingleInstanceLock()) {
       if (u.hostname === 'lc' && parts.length === 2 && /^\d+$/.test(parts[0]) && ['library_600x900.jpg', 'library_hero.jpg', 'logo.png'].includes(parts[1])) file = steam.artFile(loc.dir, parts[0], parts[1]);
       else if (u.hostname === 'cover' && parts.length === 1 && /^[\w.-]+$/.test(parts[0])) file = path.join(app.getPath('userData'), 'covers', parts[0]);
       else if (u.hostname === 'pack' && parts.length === 1 && /^[0-9a-f]{16}$/.test(parts[0])) file = modpacks.iconOf(parts[0]);
+      else if (u.hostname === 'epic' && parts.length === 2 && /^[0-9a-f]{16}$/.test(parts[0])) file = epicart.fileOf(parts[0], parts[1]);
       else if (u.hostname === 'world' && parts.length === 2 && /^[0-9a-f]{16}$/.test(parts[0])) {
         const p = modpacks.scan().find(x => x.id.endsWith(':' + parts[0])), dir = p && mcworlds.worldFolder(p.folder, parts[1]);
         file = dir ? path.join(dir, 'icon.png') : null;

@@ -3,6 +3,39 @@
 
 export const CHANGELOG = [
   {
+    v: '1.9.0', date: '6 Dec 2026',
+    title: 'Epic games in your Library',
+    intro: 'Games from the Epic Games Launcher now sit in your Library with their store covers, and Play sets everything up before they start.',
+    highlights: [
+      ['Found for you', 'SwapDeck finds the games the Epic Games Launcher installed, and you pick which ones join your Library.'],
+      ['Store covers', 'Each game gets its cover and banner from the Epic Store. No cover? It shows the game\'s icon, or pick your own.'],
+      ['Play does the setup', 'Monitor, resolution, sound and companion apps go on, then the Epic Games Launcher starts the game.'],
+      ['Puts it back', 'SwapDeck notices when the game closes and puts your display and sound back by itself.'],
+    ],
+    sections: [
+      ['Epic games', [
+        'Found 1 Epic game under the bell (a message in the Classic layout): press Review and tick the ones you want',
+        'Settings > General > Choose games adds or removes them any time, and Look for Epic games turns it off',
+        'Play starts the game through the Epic Games Launcher, the same way its own desktop shortcut does, so sign-in, updates and anti-cheat work as usual',
+        'Each game gets its own setup: monitor, resolution, sound, companion apps and scripts, like any other game',
+        'SwapDeck notices when the game closes, even when it starts through a small helper program first, and puts everything back',
+        'Epic is its own source in the Library\'s Source filter, with an Epic tag on the cover',
+      ]],
+      ['Covers', [
+        'The tall cover and the wide banner come from the game\'s Epic Store page, saved once so they also show offline',
+        'No store page found? The cover shows the game\'s own icon on its colours',
+        'Change artwork on right-click puts in your own cover or banner, and Use Epic\'s goes back',
+      ]],
+      ['Good to know', [
+        'Only installed games are listed. Games you own on Epic but haven\'t installed don\'t show up, because that would need your Epic sign-in',
+        'SwapDeck doesn\'t switch Epic accounts. The Epic Games Launcher stays signed in as it is',
+        'The installed games are read from the Epic Games Launcher\'s own list on your PC. For covers, SwapDeck asks Epic\'s public store pages by game name, with no sign-in',
+        'Remove from Library on right-click only takes a game out of SwapDeck. It stays installed in Epic',
+        'Launch options aren\'t available for Epic games: the launcher\'s link can\'t pass them on',
+      ]],
+    ],
+  },
+  {
     v: '1.8.0', date: '19 Oct 2026',
     title: 'Your Minecraft worlds and servers',
     intro: 'A modpack\'s page now shows its worlds and servers, and Modrinth packs can start straight into a world or onto a server.',

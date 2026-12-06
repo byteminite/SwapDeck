@@ -34,6 +34,9 @@ const DEFAULTS = {
     showPacks: true,         // look for Minecraft modpacks (Modrinth, CurseForge, Prism)
     packsAdded: [],          // modpacks the user added to the Library
     packsSeen: [],           // modpacks already offered under the bell, so only new ones are offered again
+    showEpic: true,          // look for games installed with the Epic Games Launcher
+    epicAdded: [],           // Epic games the user added to the Library
+    epicSeen: [],            // Epic games already offered, so only new ones are offered again
     darkBase: 'dark',        // the dark base the light / dark switch goes back to
     obDone: false,           // first-start screens finished or skipped
     layout: 'classic',       // classic (Accounts + Library pages) | library (rail, cover grid, full pages)

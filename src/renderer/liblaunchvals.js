@@ -21,9 +21,9 @@ function errorScreen(app, E) {
   const g = app.gfind(E.gid); if (!g) return null;
   const shown = E.steps.filter(s => s.k !== 'run' && s.label !== 'Game running'), a = E.acct && app.find(E.acct);
   const clear = () => app.setState({ lnErr: null });
-  return { failed: true, name: g.name, bg: g.steam && g.hero ? 'url("' + g.hero + '") center/cover no-repeat,' + app.gradOf(g) : app.cardBg(g), cover: app.cardBg(g),
+  return { failed: true, name: g.name, bg: (g.steam || g.epic) && g.hero ? 'url("' + g.hero + '") center/cover no-repeat,' + app.gradOf(g) : app.cardBg(g), cover: app.cardBg(g),
     error: E.error, steps: shown.map((s, i) => stepRow(s, i, { step: E.step, running: false, failed: true })), pct: 0, running: false,
-    asPill: a ? [{ bg: avBg(a), ini: a.avatar ? '' : a.ini }] : [], asArrow: false, asText: a ? 'As ' + a.name : g.steam ? 'Steam game' : g.pack ? 'Starts in ' + g.pack.label : 'No Steam account needed', note: '',
+    asPill: a ? [{ bg: avBg(a), ini: a.avatar ? '' : a.ini }] : [], asArrow: false, asText: a ? 'As ' + a.name : g.steam ? 'Steam game' : g.pack ? 'Starts in ' + g.pack.label : g.epic ? 'Starts in Epic Games' : 'No Steam account needed', note: '',
     onRetry: () => { clear(); app.play(g.id, undefined, E.script || undefined); }, onPage: () => { clear(); app.openGame(g.id); }, onHide: clear };
 }
 
@@ -53,10 +53,10 @@ export function launchVals(app) {
   const show = () => app.setState(s => ({ launch: s.launch && { ...s.launch, hidden: false } }));
   const hint = L.changed ? (L.restore ? 'Back to library keeps the game running. Quitting the game puts your display back. Stop never closes the game.' : 'Restore is off, so the display stays as it is after you quit.') : 'Back to library keeps the game running. Stop never closes the game.';
   const screen = L.hidden ? null : {
-    name: g.name, bg: g.steam && g.hero ? 'url("' + g.hero + '") center/cover no-repeat,' + app.gradOf(g) : app.cardBg(g), cover: app.cardBg(g),
+    name: g.name, bg: (g.steam || g.epic) && g.hero ? 'url("' + g.hero + '") center/cover no-repeat,' + app.gradOf(g) : app.cardBg(g), cover: app.cardBg(g),
     running: !!L.running, pct, steps: shown.map((s, i) => stepRow(s, i, { ...L, failed: !!L.ask && L.ask.kind === 'fail' })), hint, ask: askVals(L.ask),
     asPill: !g.steam ? [] : switching ? [{ bg: avBg(from), ini: from.avatar ? '' : from.ini }, { bg: avBg(a), ini: a.avatar ? '' : a.ini }] : a ? [{ bg: avBg(a), ini: a.avatar ? '' : a.ini }] : [],
-    asArrow: switching, asText: !g.steam ? (g.pack ? 'Minecraft through ' + g.pack.label : 'No Steam account needed') : switching ? 'Switching to ' + a.name : a ? 'Playing as ' + a.name : 'Playing on the signed-in account',
+    asArrow: switching, asText: !g.steam ? (g.pack ? 'Minecraft through ' + g.pack.label : g.epic ? 'Through the Epic Games Launcher' : 'No Steam account needed') : switching ? 'Switching to ' + a.name : a ? 'Playing as ' + a.name : 'Playing on the signed-in account',
     note: (g.note || '').trim(), noteCopied: !!S.lNoteCopied, onCopy: () => app.copyNote(g.note),
     cfTip: !!(g.pack && g.pack.launcher === 'curseforge'),
     onStop: () => libStop(app), onHide: hide, onCancel: () => app.stopGame(),

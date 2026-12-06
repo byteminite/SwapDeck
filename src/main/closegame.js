@@ -12,6 +12,8 @@ const parse = out => { try { return JSON.parse(out.slice(out.indexOf('{'))); } c
 // folder, since a non-Steam .exe can sit next to unrelated programs (Downloads, Desktop).
 function targetOf(g) {
   if (g.steam) return g.folder && /\\steamapps\\common\\[^\\]+$/i.test(path.resolve(g.folder)) ? path.resolve(g.folder) : null;
+  // Epic games: the install folder the launcher made for that game alone (epic.js refuses drive roots).
+  if (g.epic) return g.folder ? path.resolve(g.folder) : null;
   return g.exe && /\.exe$/i.test(g.exe) ? path.resolve(g.exe) : null;
 }
 
@@ -27,4 +29,10 @@ async function closeGame(target, timeoutMs = 15000) {
   return { ok: false, error: "It didn't close. It may be asking something on screen, like saving." };
 }
 
-module.exports = { closeGame, targetOf };
+// The game's running processes (pids), read the same way Close does, so anti-cheat games are found too.
+async function findProcs(target) {
+  if (!target) return [];
+  return parse(await run('find', target)).procs.map(p => p.pid).filter(Number.isInteger);
+}
+
+module.exports = { closeGame, targetOf, findProcs };

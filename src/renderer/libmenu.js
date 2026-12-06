@@ -22,6 +22,13 @@ function removePack(app, g) {
   app.toast('info', g.name + ' removed', 'It stays in ' + g.pack.label + '. Add it back with Choose packs in Settings, General.', { label: 'Undo', fn: () => app.setCfg({ packsAdded: [...(app.state.settings.packsAdded || []), g.id] }) });
 }
 
+// An Epic game leaves the Library but stays installed; Settings > General > Choose games adds it back.
+function removeEpic(app, g) {
+  const list = app.state.settings.epicAdded || [];
+  app.setCfg({ epicAdded: list.filter(x => x !== g.id) });
+  app.toast('info', g.name + ' removed', 'It stays installed in Epic. Add it back with Choose games in Settings, General.', { label: 'Undo', fn: () => app.setCfg({ epicAdded: [...(app.state.settings.epicAdded || []), g.id] }) });
+}
+
 export function hideGame(app, g) {
   const list = app.state.settings.hiddenGames || [];
   app.setCfg({ hiddenGames: [...list.filter(x => x !== g.id), g.id] });
@@ -42,12 +49,12 @@ function items(app, g) {
     { label: 'Tags', ic: 'tags', more: true, run: sub('tags') },
     g.steam ? { label: 'Set account', ic: 'user', more: true, hint: g.acct && app.find(g.acct) ? app.find(g.acct).name : owners.length ? 'Auto' : '', run: sub('acct') } : null,
     { sep: true },
-    g.steam || g.pack ? { label: 'Change artwork', ic: 'grid', run: close(() => openArt(app, g.id)) } : { label: 'Edit game', ic: 'settings', run: close(() => app.openEdit(g.id)) },
+    g.steam || g.pack || g.epic ? { label: 'Change artwork', ic: 'grid', run: close(() => openArt(app, g.id)) } : { label: 'Edit game', ic: 'settings', run: close(() => app.openEdit(g.id)) },
     g.installed ? { label: 'Open folder', ic: 'drive', run: close(() => window.api.gameFolder(g.id).then(r => { if (r && !r.ok) app.toast('warning', "Couldn't open the folder", 'It may have moved or been removed.'); })) } : null,
     g.installed ? { label: 'Desktop shortcut', ic: 'external', run: close(() => app.shortcut(g, g.acct && app.find(g.acct), null)) } : null,
     g.steam ? { label: 'Store page', ic: 'external', run: close(() => window.api.openSteamPage('store', g.appid)) } : null,
     { sep: true },
-    g.pack ? { label: 'Remove from Library', ic: 'x', danger: true, run: close(() => removePack(app, g)) } : g.steam ? { label: 'Hide from Library', ic: 'x', danger: true, run: close(() => hideGame(app, g)) } : { label: 'Remove from SwapDeck', ic: 'x', danger: true, run: close(() => app.setState({ rmId: g.id })) },
+    g.pack ? { label: 'Remove from Library', ic: 'x', danger: true, run: close(() => removePack(app, g)) } : g.epic ? { label: 'Remove from Library', ic: 'x', danger: true, run: close(() => removeEpic(app, g)) } : g.steam ? { label: 'Hide from Library', ic: 'x', danger: true, run: close(() => hideGame(app, g)) } : { label: 'Remove from SwapDeck', ic: 'x', danger: true, run: close(() => app.setState({ rmId: g.id })) },
   ].filter(Boolean);
 }
 

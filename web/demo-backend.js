@@ -75,7 +75,7 @@
   // ---- settings and profiles ----
   const settings = {
     steamExe: null, launchAfter: false, defaultGame: null, closeAfter: false, steamArgs: '', uiScale: 'auto', base: 'dark', accent: 'cyan', customAccent: '#c084fc',
-    followTag: false, reduceMotion: false, startView: 'acc', accountStyle: 'grid', layout: 'classic', favOrder: [], spRecent: [], hiddenAccts: [], hideNames: false, libStart: 'games', tagMade: [], hiddenGames: [], notesRead: [], stopPref: 'ask', darkBase: 'dark', showPacks: true, packsAdded: [], packsSeen: [], obDone: true, tray: true, hotkeyOn: false, hotkey: 'Ctrl+Alt+S', tagList: [], tagColors: {}, lastSeenVersion: VERSION,
+    followTag: false, reduceMotion: false, startView: 'acc', accountStyle: 'grid', layout: 'classic', favOrder: [], spRecent: [], hiddenAccts: [], hideNames: false, libStart: 'games', tagMade: [], hiddenGames: [], notesRead: [], stopPref: 'ask', darkBase: 'dark', showPacks: true, packsAdded: [], packsSeen: [], showEpic: true, epicAdded: ['epic:0000000000000001'], epicSeen: ['epic:0000000000000001'], obDone: true, tray: true, hotkeyOn: false, hotkey: 'Ctrl+Alt+S', tagList: [], tagColors: {}, lastSeenVersion: VERSION,
     normalOn: [MON('DELL S2721DGF').id, MON('ASUS VG249').id], normalMon: MON('DELL S2721DGF').id, scaleBase: 0.9, startup: true,
   };
   try { if (matchMedia('(prefers-color-scheme: light)').matches) settings.base = 'light'; } catch {}
@@ -119,7 +119,21 @@
   const pack = (launcher, label, name, hours, ago, img) => ({ id: 'mc:' + launcher + ':' + name.length.toString(16).padStart(16, '0'), steam: false, pack: { launcher, label }, name,
     exe: ['C:', 'Users', 'you', 'AppData', 'Local', label, label + '.exe'].join(String.fromCharCode(92)), installed: true, folder: ['C:', 'Users', 'you', label, name].join(String.fromCharCode(92)), acct: null, opts: '',
     display: {}, audio: null, apps: [], tags: [], fav: false, note: '', scripts: [], lastScript: null, img, iconMode: 'gen', lastPlayed: now - ago, hours });
+  // Made-up Epic games (the real app reads the Epic Games Launcher's install list and its store covers).
+  const epicSvg = s => 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" ' + s + '</svg>');
+  const EPIC_ART = {
+    cover: epicSvg('viewBox="0 0 600 800"><defs><linearGradient id="a" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1b1446"/><stop offset=".55" stop-color="#c2185b"/><stop offset="1" stop-color="#ff9e3d"/></linearGradient></defs><rect width="600" height="800" fill="url(#a)"/><circle cx="300" cy="430" r="150" fill="#ffcf5c" opacity=".9"/><g stroke="#ff5fa2" stroke-width="3" opacity=".7">' + [520, 560, 610, 670, 740].map(y => '<line x1="0" y1="' + y + '" x2="600" y2="' + y + '"/>').join('') + '</g><path d="M0 800 L300 520 L600 800Z" fill="#12082e"/><path d="M300 520 L290 800 M300 520 L310 800" stroke="#ffcf5c" stroke-width="4"/><text x="300" y="150" font-family="Arial Black,Arial" font-weight="900" font-size="92" fill="#fff" text-anchor="middle" letter-spacing="4">NEON</text><text x="300" y="240" font-family="Arial Black,Arial" font-weight="900" font-size="92" fill="#ffcf5c" text-anchor="middle" letter-spacing="4">DRIFT</text>'),
+    hero: epicSvg('viewBox="0 0 1920 620"><defs><linearGradient id="a" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1b1446"/><stop offset=".6" stop-color="#c2185b"/><stop offset="1" stop-color="#ff9e3d"/></linearGradient></defs><rect width="1920" height="620" fill="url(#a)"/><circle cx="1350" cy="400" r="190" fill="#ffcf5c" opacity=".9"/><path d="M0 620 L1350 380 L1920 620Z" fill="#12082e"/><g stroke="#ff5fa2" stroke-width="3" opacity=".6">' + [450, 500, 560].map(y => '<line x1="0" y1="' + y + '" x2="1920" y2="' + y + '"/>').join('') + '</g>'),
+    icon: epicSvg('viewBox="0 0 64 64"><rect width="64" height="64" rx="14" fill="#2f6f4f"/><path d="M12 44 L32 18 L52 44Z" fill="#e8d9a8"/><rect x="27" y="34" width="10" height="10" fill="#6b4a2b"/><circle cx="48" cy="16" r="5" fill="#ffd166"/>'),
+  };
+  const epicGame = (n, name, hours, ago, o = {}) => ({ id: 'epic:' + String(n).padStart(16, '0'), steam: false, epic: { label: 'Epic Games' }, name,
+    exe: ['D:', 'Games', 'Epic Games', name.replace(/\s/g, ''), name.replace(/\s/g, '') + '.exe'].join(String.fromCharCode(92)), installed: true, folder: ['D:', 'Games', 'Epic Games', name.replace(/\s/g, '')].join(String.fromCharCode(92)), acct: null, opts: '',
+    display: { mon: null, mode: 'primary', restore: true, res: null, ...(o.display || {}) }, audio: o.audio || null, apps: [], tags: o.tags || [], fav: false, note: '', scripts: [], lastScript: null,
+    img: o.img || null, iconArt: !!o.iconArt, hero: o.hero || null, artCover: false, artHero: false, heroPos: 30, iconMode: 'gen', lastPlayed: ago == null ? 0 : now - ago, hours });
   const lib = [
+    epicGame(1, 'Neon Drift', 14.2, 1 * D, { img: EPIC_ART.cover, hero: EPIC_ART.hero, tags: ['racing'], display: { mon: MON('LG ULTRAWIDE').id, mode: 'only' } }),
+    // No store cover found: the game's own icon on its colours.
+    epicGame(2, 'Tiny Outpost', 3.5, 8 * D, { img: EPIC_ART.icon, iconArt: true }),
     game('730', 'Counter-Strike 2', 'Counter-Strike Global Offensive', 'NightOwl', 412.5, 50 * 60e3, { opts: '-novid -high +fps_max 0', display: { res: 'r1700000000001' }, tags: ['fps'], fav: true }),
     game('244210', 'Assetto Corsa', 'assettocorsa', 'ApexDrift', 186.2, 2 * D, {
       display: { mon: MON('LG ULTRAWIDE').id, mode: 'only' }, audio: '{demo}.headset',
@@ -144,7 +158,7 @@
     pack('curseforge', 'CurseForge', 'All the Mods 10', 31.8, 6 * D, 'data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2064%2064%22%3E%3Crect%20width%3D%2264%22%20height%3D%2264%22%20fill%3D%22%232a2550%22/%3E%3Crect%20width%3D%2264%22%20height%3D%2222%22%20fill%3D%22%237c5cf0%22/%3E%3Crect%20x%3D%228%22%20y%3D%228%22%20width%3D%228%22%20height%3D%228%22%20fill%3D%22%23b9a6ff%22/%3E%3Crect%20x%3D%2232%22%20y%3D%2216%22%20width%3D%228%22%20height%3D%228%22%20fill%3D%22%23b9a6ff%22/%3E%3Crect%20x%3D%2248%22%20y%3D%228%22%20width%3D%228%22%20height%3D%228%22%20fill%3D%22%23b9a6ff%22/%3E%3Crect%20x%3D%2216%22%20y%3D%2232%22%20width%3D%228%22%20height%3D%228%22%20fill%3D%22%23b9a6ff%22/%3E%3Crect%20x%3D%2240%22%20y%3D%2240%22%20width%3D%228%22%20height%3D%228%22%20fill%3D%22%23b9a6ff%22/%3E%3Crect%20x%3D%228%22%20y%3D%2248%22%20width%3D%228%22%20height%3D%228%22%20fill%3D%22%23b9a6ff%22/%3E%3Crect%20x%3D%2248%22%20y%3D%2248%22%20width%3D%228%22%20height%3D%228%22%20fill%3D%22%23b9a6ff%22/%3E%3Crect%20x%3D%2224%22%20y%3D%2224%22%20width%3D%228%22%20height%3D%228%22%20fill%3D%22%23b9a6ff%22/%3E%3C/svg%3E'),
   ];
   // Like the real app: modpacks are found, but only the ones added in Choose packs are in the Library.
-  const libShown = () => lib.filter(g => !g.pack || (settings.showPacks !== false && settings.packsAdded.includes(g.id)));
+  const libShown = () => lib.filter(g => (!g.pack || (settings.showPacks !== false && settings.packsAdded.includes(g.id))) && (!g.epic || (settings.showEpic !== false && settings.epicAdded.includes(g.id))));
   const gamesList = () => lib.filter(g => g.steam).map(g => ({ appid: g.appid, name: g.name, folder: g.folder, icon: null }));
   const findGame = id => lib.find(g => g.id === id);
 
@@ -291,7 +305,7 @@
     if (g.apps.length) steps.push({ k: 'apps', label: 'Starting companion apps', sub: g.apps.map(x => x.path.split('\\').pop().replace(/\.exe$/i, '')).join(', ') });
     if (sc) steps.push({ k: 'script', label: 'Running ' + sc.name, sub: sc.path.split(String.fromCharCode(92)).pop() + (sc.args ? ' ' + sc.args : '') });
     const jump = dest && g.pack && g.pack.launcher === 'modrinth' ? (dest.world ? ' · ' + dest.world : dest.server ? ' · joining ' + dest.server : '') : '';
-    steps.push({ k: 'launch', label: 'Launching ' + g.name, sub: g.pack ? 'via ' + g.pack.label + jump : (g.launcher ? 'via ' + g.launcher.split('\\').pop() : g.steam ? 'steam://rungameid/' + g.appid : g.exe.split('\\').pop()) + (g.opts ? ' ' + g.opts : '') });
+    steps.push({ k: 'launch', label: 'Launching ' + g.name, sub: g.pack ? 'via ' + g.pack.label + jump : g.epic ? 'via the Epic Games Launcher' : (g.launcher ? 'via ' + g.launcher.split('\\').pop() : g.steam ? 'steam://rungameid/' + g.appid : g.exe.split('\\').pop()) + (g.opts ? ' ' + g.opts : '') });
     steps.push({ k: 'run', label: 'Game running' });
     session = { gid: id, steps, step: 0, running: false, mon: mon ? mon.id : null, res: res ? resTxt : null, changed: !!(mon || res), mode: g.display.mode, restore: g.display.restore, acct: acct ? acct.sid : null, script: sc ? sc.name : null, scriptId: sc ? sc.id : list.length ? 'none' : null, start: 0, logAcct: acct ? acct.sid : g.steam ? active : 'local', setup: { disp: mon ? mon.label : null, res: res ? res.name : null, snd: dev ? dev.name : null, apps: g.apps.map(x => x.path.split('\\').pop().replace(/\.exe$/i, '')), script: sc ? sc.name : null } };
     const me = session;
@@ -399,6 +413,8 @@
     vaultRemove: async () => ({ ok: false, error: 'Not in the browser demo.' }),
     vaultAutoUnlock: async () => state().vault,
     libList: async () => libShown().map(clone),
+    epicFound: async () => settings.showEpic === false ? [] : lib.filter(g => g.epic).map(g => ({ id: g.id, name: g.name, label: g.epic.label, icon: g.iconArt ? g.img : EPIC_ART.icon, added: settings.epicAdded.includes(g.id) })),
+    epicArt: async () => 0,
     packsFound: async () => settings.showPacks === false ? [] : lib.filter(g => g.pack).map(g => ({ id: g.id, name: g.name, label: g.pack.label, icon: g.img, added: settings.packsAdded.includes(g.id) })),
     libAddSteamGame: async (appid, name) => {
       let g = findGame('steam:' + appid);

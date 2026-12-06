@@ -15,6 +15,7 @@ import { libShellVals, layoutVals, isLibLayout } from './libvals.js';
 import { syncTabInk } from './libmotion.js';
 import { flipTheme } from './themeflip.js';
 import { loadPacks, packsVals, packsOverlay, openPacks } from './libpacks.js';
+import { loadEpic, epicVals, epicOverlay, openEpic, epicLine } from './libepic.js';
 import { openSpot } from './libspot.js';
 import { playWhenDone } from './libupdhist.js';
 import { firstOverlay, firstDue, startFirst } from './libfirst.js';
@@ -285,7 +286,7 @@ class App extends Component {
     this.syncLibScroll();
     syncTabInk(document);
     // New modpacks are offered once they're found (throttled to every 15 seconds).
-    if (!this.state.locked && !this.state.ob) loadPacks(this);
+    if (!this.state.locked && !this.state.ob) { loadPacks(this); loadEpic(this); }
   }
   // Library layout: a game or account page opens at the top; the four list pages keep where you left them.
   syncLibScroll() {
@@ -440,7 +441,7 @@ class App extends Component {
     const settings = await api.setSettings(patch);
     if (settings) this.setState({ settings });
     // Showing or hiding modpacks changes which games the Library lists.
-    if ('showPacks' in patch || 'packsAdded' in patch) this.reloadLib();
+    if ('showPacks' in patch || 'packsAdded' in patch || 'showEpic' in patch || 'epicAdded' in patch) this.reloadLib();
   }
 
   // Settings > General shortcut recorder: the next real key pressed with Ctrl or Alt becomes the shortcut.
@@ -1134,7 +1135,7 @@ class App extends Component {
   }
   coverOf(g) { return g.img || (g.steam ? g.cover : null); }
   gradOf(g) { const p = GPAL[hash(g.name || 'x') % GPAL.length]; return G(p[0], p[1]); }
-  cardBg(g) { const c = this.coverOf(g); if (g.pack && c) return 'url("' + c + '") center 44%/52% no-repeat,radial-gradient(120% 70% at 18% 8%,rgba(255,255,255,.18),transparent 58%),' + this.gradOf(g); return c ? 'url("' + c + '") center/cover no-repeat,' + this.gradOf(g) : 'radial-gradient(120% 70% at 18% 8%,rgba(var(--fg-rgb),.24),transparent 58%),' + this.gradOf(g); }
+  cardBg(g) { const c = this.coverOf(g); if ((g.pack || g.iconArt) && c) return 'url("' + c + '") center 44%/52% no-repeat,radial-gradient(120% 70% at 18% 8%,rgba(255,255,255,.18),transparent 58%),' + this.gradOf(g); return c ? 'url("' + c + '") center/cover no-repeat,' + this.gradOf(g) : 'radial-gradient(120% 70% at 18% 8%,rgba(var(--fg-rgb),.24),transparent 58%),' + this.gradOf(g); }
   mons() { return this.state.monitors; }
   monOf(g) { return g.display.mon ? this.mons().find(m => m.id === g.display.mon) || null : null; }
   normMon() { const s = this.state.settings, m = this.mons(); return m.find(x => x.id === s.normalMon) || m.find(x => x.primary) || null; }
@@ -1429,10 +1430,10 @@ class App extends Component {
     // Not-installed games show only while "Not installed" is ticked in the Tags menu (on unless turned off).
     const games = this.showNotInst() ? S.lib : S.lib.filter(g => g.installed);
     const q = S.lq.trim().toLowerCase(), byN = (x, y) => x.name.localeCompare(y.name);
-    const vis = games.filter(g => g.name.toLowerCase().includes(q) && (S.lf === 'all' || S.lf === (g.steam ? 'steam' : g.pack ? 'mc' : 'nonsteam')) && matchTags(g, S.libTags, g.fav));
+    const vis = games.filter(g => g.name.toLowerCase().includes(q) && (S.lf === 'all' || S.lf === (g.steam ? 'steam' : g.pack ? 'mc' : g.epic ? 'epic' : 'nonsteam')) && matchTags(g, S.libTags, g.fav));
     const bySort = S.ls === 'name' ? byN : S.ls === 'recent' ? (x, y) => (y.lastPlayed - x.lastPlayed) || byN(x, y) : (x, y) => (y.hours - x.hours) || byN(x, y);
     vis.sort((x, y) => (+!!y.fav - +!!x.fav) || bySort(x, y));
-    const libSources = [['all', 'All', games.length], ['steam', 'Steam', games.filter(g => g.steam).length], ['nonsteam', 'Non-Steam', games.filter(g => !g.steam && !g.pack).length], ...(games.some(g => g.pack) ? [['mc', 'Minecraft', games.filter(g => g.pack).length]] : [])]
+    const libSources = [['all', 'All', games.length], ['steam', 'Steam', games.filter(g => g.steam).length], ['nonsteam', 'Non-Steam', games.filter(g => !g.steam && !g.pack && !g.epic).length], ...(games.some(g => g.pack) ? [['mc', 'Minecraft', games.filter(g => g.pack).length]] : []), ...(games.some(g => g.epic) ? [['epic', 'Epic', games.filter(g => g.epic).length]] : [])]
       .map(([k, label, n]) => ({ label, n, bg: S.lf === k ? 'rgba(var(--fg-rgb),.1)' : 'transparent', fg: S.lf === k ? 'var(--text)' : 'var(--text-subtle)', on: () => this.setState({ lf: k }) }));
     const libSorts = [['recent', 'Last played'], ['hours', 'Most played'], ['name', 'Name']].map(([k, l]) => ({ label: l, bg: S.ls === k ? 'rgba(var(--fg-rgb),.1)' : 'transparent', fg: S.ls === k ? 'var(--text)' : 'var(--text-subtle)', on: () => this.setState({ ls: k }) }));
     this._libVis = vis;
@@ -1442,11 +1443,11 @@ class App extends Component {
       return {
         id: g.id, name: g.name, ini: iniOf(g), noArt, exeIcon: exe, iniChip: noArt && !exe,
         bg: this.cardBg(g), filter: g.installed ? 'none' : 'grayscale(1) brightness(.55)', nameFg: g.installed ? 'var(--text)' : 'var(--text-subtle)',
-        typeLbl: g.steam ? 'STEAM' : g.pack ? 'MINECRAFT' : 'NON-STEAM', typeFg: g.steam ? 'var(--text-soft)' : 'var(--warn-fg)', typeBd: g.steam ? 'rgba(var(--fg-rgb),.22)' : 'rgba(251,191,36,.4)',
+        typeLbl: g.steam ? 'STEAM' : g.pack ? 'MINECRAFT' : g.epic ? 'EPIC' : 'NON-STEAM', typeFg: g.steam ? 'var(--text-soft)' : 'var(--warn-fg)', typeBd: g.steam ? 'rgba(var(--fg-rgb),.22)' : 'rgba(251,191,36,.4)',
         hasMon: !!mon || !!this.resOf(g), monTitle: [mon ? 'Display: ' + mon.label : null, this.resOf(g) ? 'Resolution: ' + this.resOf(g).name : null].filter(Boolean).join(' · '),
         hasAcct: !!a, aIni: a && !a.avatar ? a.ini : '', aBg: a ? avBg(a) : '',
         // Outline the account that's signed in to Steam right now.
-        aRing: a && a.current && this.steamState === 'running' ? '0 0 0 1.5px var(--background),0 0 0 3px var(--accent)' : 'none', aFg: a && a.current && this.steamState === 'running' ? 'var(--accent-strong)' : 'var(--text-muted)', aTip: a ? a.name + (a.current && this.steamState === 'running' ? ' · signed in now' : '') : '', aName: a ? a.name : '', noAcct: !a, noAcctLbl: g.steam ? this.ownersLabel(g) : g.pack ? 'plays in ' + g.pack.label : 'no account needed',
+        aRing: a && a.current && this.steamState === 'running' ? '0 0 0 1.5px var(--background),0 0 0 3px var(--accent)' : 'none', aFg: a && a.current && this.steamState === 'running' ? 'var(--accent-strong)' : 'var(--text-muted)', aTip: a ? a.name + (a.current && this.steamState === 'running' ? ' · signed in now' : '') : '', aName: a ? a.name : '', noAcct: !a, noAcctLbl: g.steam ? this.ownersLabel(g) : g.pack ? 'plays in ' + g.pack.label : g.epic ? 'plays in Epic Games' : 'no account needed',
         upd: g.steam && g.installed && !run ? updateBadge(S.libUpd[g.appid]) : null,
         notInst: !g.installed, running: run && L.running, canPlay: g.installed && !run, canInstall: !g.installed,
         fav: !!g.fav, starOp: g.fav || hov ? 1 : 0, starTitle: g.fav ? 'Remove from favourites' : 'Add to favourites', onStar: e => { e.stopPropagation(); this.toggleFav(g.id); },
@@ -1474,7 +1475,7 @@ class App extends Component {
     const a = g.steam && g.acct ? this.find(g.acct) : null, mon = this.monOf(g), res = this.resOf(g), cur = this.accts.find(x => x.current), nm = this.normMon();
     const logoOk = g.steam && !!g.logo && !S.logoFail[g.id], noArt = !this.coverOf(g);
     const rows = [['Last played', L && L.gid === g.id ? 'playing now' : rel(g.lastPlayed)], ['Playtime', g.hours ? g.hours.toFixed(1) + ' h' + (g.steam ? '' : ' · tracked by SwapDeck') : 'Not played yet'], ['Install folder', g.installed ? g.folder : 'Not installed', g.installed]];
-    if (g.pack) rows.push(['Modpack folder', g.folder, true]); else if (!g.steam) rows.push(['Executable', g.exe, true]);
+    if (g.pack) rows.push(['Modpack folder', g.folder, true]); else if (!g.steam && !g.epic) rows.push(['Executable', g.exe, true]);
     const lastS = S.sessions.find(x => x.gid === g.id && x.ms > 0);
     if (lastS) { const la = this.find(lastS.sid); rows.splice(2, 0, ['Last session', dur(lastS.ms) + (la ? ' on ' + la.name : '') + ' · ' + when(lastS.start)]); }
     const opt = sel => ({ bg: sel ? 'rgba(var(--accent-rgb),.08)' : 'transparent', sel });
@@ -1492,11 +1493,11 @@ class App extends Component {
       // A soft shade behind the logo keeps it readable on bright banners.
       gLogoEl: html`<span key=${g.id} style="display:inline-block;padding:10px 16px 8px 4px;margin:-10px -16px -8px -4px;background:radial-gradient(closest-side,rgba(0,0,0,.4),rgba(0,0,0,.2) 60%,transparent);border-radius:40px"><img src=${g.logo} alt=${g.name} style="display:block;max-width:320px;max-height:76px;object-fit:contain;object-position:left bottom;filter:drop-shadow(0 4px 18px rgba(0,0,0,.6))" onError=${logoFail} /></span>`,
       gExeIcon: !g.steam && g.iconMode === 'exe' && !g.img, gIniChip: !(!g.steam && g.iconMode === 'exe' && !g.img),
-      gHeroBg: g.pack && g.img ? 'url("' + g.img + '") 92% 50%/auto 64% no-repeat,radial-gradient(70% 140% at 85% 50%,rgba(255,255,255,.14),transparent 70%),' + this.gradOf(g) : g.steam ? 'url("' + g.hero + '") center/cover no-repeat,' + this.gradOf(g) : g.img ? 'url("' + g.img + '") center 30%/cover no-repeat,' + this.gradOf(g) : 'radial-gradient(90% 120% at 15% 0%,rgba(var(--fg-rgb),.22),transparent 60%),' + this.gradOf(g),
+      gHeroBg: g.epic && g.hero ? 'url("' + g.hero + '") center ' + (g.heroPos ?? 30) + '%/cover no-repeat,' + this.gradOf(g) : (g.pack || g.iconArt) && g.img ? 'url("' + g.img + '") 92% 50%/auto 64% no-repeat,radial-gradient(70% 140% at 85% 50%,rgba(255,255,255,.14),transparent 70%),' + this.gradOf(g) : g.steam ? 'url("' + g.hero + '") center/cover no-repeat,' + this.gradOf(g) : g.img ? 'url("' + g.img + '") center 30%/cover no-repeat,' + this.gradOf(g) : 'radial-gradient(90% 120% at 15% 0%,rgba(var(--fg-rgb),.22),transparent 60%),' + this.gradOf(g),
       onLogoErr: logoFail,
-      gTypeLbl: g.steam ? 'STEAM' : g.pack ? 'MINECRAFT' : 'NON-STEAM', gTypeFg: g.steam ? 'var(--text-soft)' : 'var(--warn-fg)', gTypeBd: g.steam ? 'rgba(var(--fg-rgb),.25)' : 'rgba(251,191,36,.45)',
+      gTypeLbl: g.steam ? 'STEAM' : g.pack ? 'MINECRAFT' : g.epic ? 'EPIC' : 'NON-STEAM', gTypeFg: g.steam ? 'var(--text-soft)' : 'var(--warn-fg)', gTypeBd: g.steam ? 'rgba(var(--fg-rgb),.25)' : 'rgba(251,191,36,.45)',
       gNotInst: !g.installed, gRunning: !!(L && L.gid === g.id),
-      gMeta: g.steam ? 'Steam · App ' + g.appid : g.pack ? g.pack.label + ' modpack' : 'Non-Steam · ' + g.exe.split('\\').pop(),
+      gMeta: g.steam ? 'Steam · App ' + g.appid : g.pack ? g.pack.label + ' modpack' : g.epic ? 'Epic Games Launcher' : 'Non-Steam · ' + g.exe.split('\\').pop(),
       gTagEd: this.tagEditVals({ tags: g.tags, keep: S.gdKeep, where: 'game', setTags: tags => this.setGameTags(g.id, tags), draftKey: 'gTagDraft' }),
       gFav: !!g.fav, gStarFg: g.fav ? '#fbbf24' : '#fff', gStarFill: g.fav ? '#fbbf24' : 'none', gStarBd: g.fav ? 'rgba(251,191,36,.5)' : 'rgba(var(--fg-rgb),.2)',
       gStarTitle: g.fav ? 'Remove from favourites' : 'Add to favourites', onGStar: () => this.toggleFav(g.id),
@@ -1504,9 +1505,9 @@ class App extends Component {
       ...this.overviewVals(g),
       ...this.cs2Vals(g),
       gCanPlay: g.installed && !(L && L.gid === g.id), gCanInstall: !g.installed,
-      gPlaySub: this.updating(g) ? 'Steam finishes the update first' : [a ? 'as ' + a.name : g.steam ? 'current account' : g.pack ? 'in ' + g.pack.label : 'no account', mon ? mon.label : 'default display', res ? res.name : null, g.launcher ? 'via ' + g.launcher.split('\\').pop().replace(/\.exe$/i, '') : null].filter(Boolean).join(' · '),
+      gPlaySub: this.updating(g) ? 'Steam finishes the update first' : [a ? 'as ' + a.name : g.steam ? 'current account' : g.pack ? 'in ' + g.pack.label : g.epic ? 'in Epic Games' : 'no account', mon ? mon.label : 'default display', res ? res.name : null, g.launcher ? 'via ' + g.launcher.split('\\').pop().replace(/\.exe$/i, '') : null].filter(Boolean).join(' · '),
       onGPlay: () => this.play(g.id), onGdClose: () => { clearInterval(this._gTimer); this.setState({ gd: null, acctMenu: false, menu: null, colorFor: null, gShot: null, gNews: null }); },
-      gSteam: g.steam, gNonSteam: !g.steam && !g.pack, gPack: !!g.pack,
+      gSteam: g.steam, gNonSteam: !g.steam && !g.pack && !g.epic, gPack: !!g.pack, gEpic: !!g.epic,
       gPlacesEl: g.pack && !isLibLayout(this) ? html`<div class="sc-cl pl-cl">${placesCards(this, g)}</div>` : null,
       gAcctSet: !!a, gAcctNone: !a, gAcctLabel: a ? a.name : "Don't switch", gAcctIni: a && !a.avatar ? a.ini : '', gAcctBg: a ? avBg(a) : '',
       gAcctSub: a ? a.loginShown + (a.current ? ' · signed in now' : '') : 'Use whoever is signed in' + (cur ? ' (' + cur.name + ')' : ''),
@@ -1600,7 +1601,7 @@ class App extends Component {
       // The game's note (crosshair code, server IP…) is shown while it starts, with a one-click copy.
       lCfTip: !!(lg.pack && lg.pack.launcher === 'curseforge'),
       lNote: (lg.note || '').trim(), lNoteCopied: !!S.lNoteCopied, onLNoteCopy: () => this.copyNote(lg.note),
-      lMeta: [la ? la.name : lg.steam ? 'current account' : lg.pack ? 'Minecraft through ' + lg.pack.label : 'non-Steam', lmon ? lmon.label + (L.mode === 'only' ? ' only' : '') : 'default display', L.res || null].filter(Boolean).join(' · '),
+      lMeta: [la ? la.name : lg.steam ? 'current account' : lg.pack ? 'Minecraft through ' + lg.pack.label : lg.epic ? 'through Epic Games' : 'non-Steam', lmon ? lmon.label + (L.mode === 'only' ? ' only' : '') : 'default display', L.res || null].filter(Boolean).join(' · '),
       lPct: Math.round(L.step / Math.max(1, L.steps.length - 1) * 100) + '%', lBarBg: L.running ? '#4ade80' : 'linear-gradient(90deg,var(--accent),var(--accent-2))',
       lSteps: L.steps.map((s, i) => { const done = i < L.step, act = i === L.step, live = act && L.running; return { label: s.label, sub: s.sub || '', hasSub: !!s.sub, done: done && !s.skip, skipped: done && !!s.skip, active: act && !L.running, todo: i > L.step, live, color: live ? 'var(--ok-fg)' : done && s.skip ? 'var(--text-subtle)' : done ? 'var(--text-soft)' : act ? 'var(--accent-strong)' : 'var(--text-subtle)' }; }),
       lStopLbl: changed && L.restore ? 'Stop · Restore display' : 'Stop tracking', onLStop: () => this.stopGame(), onLHide: () => this.setState(s => ({ launch: s.launch && { ...s.launch, hidden: true } })),
@@ -1797,6 +1798,7 @@ class App extends Component {
       pkBg: cfg.showPacks !== false ? onBg : offBg, pkX: cfg.showPacks !== false ? 'translateX(18px)' : 'translateX(0px)', onPk: () => this.setCfg({ showPacks: cfg.showPacks === false }),
       pkOn: cfg.showPacks !== false, onPkChoose: () => openPacks(this),
       pkLine: (cfg.packsAdded || []).filter(id => S.lib.some(g => g.id === id)).length + ' of ' + (S.packsFound || []).length + ' found packs are in your Library',
+      epOn: cfg.showEpic !== false, onEpChoose: () => openEpic(this), epLine: epicLine(this).replace(/\.$/, ''),
       cfgOpts: cfg.steamArgs || '', onOpts: e => { const v = e.target.value; this.setState(s => ({ settings: { ...s.settings, steamArgs: v } })); clearTimeout(this._argT); this._argT = setTimeout(() => api.setSettings({ steamArgs: v }), 400); },
       pathText: nf ? 'Not found — browse to steam.exe' : S.steam.exe || '', pathFg: nf ? 'var(--bad-fg)' : 'var(--text-soft)', pathBd: nf ? 'rgba(248,113,113,.4)' : 'rgba(var(--fg-rgb),.1)',
       addOpen: S.addOpen, onAddCancel: () => this.cancelAdd(),
@@ -1819,7 +1821,7 @@ class App extends Component {
     );
     return {
       ...b, ...this.tileVals(), ...dw, ...this.linkVals(), ...(isLibLayout(this) ? {} : this.libraryVals()), ...gv, ...lv, ...this.addGameVals(),
-      ...this.settingsVals(), ...this.themeVals(), ...dv, ...libShellVals(this, gv, dw), ...layoutVals(this), obView: firstOverlay(this), packsView: html`${packsOverlay(packsVals(this))}${classicScriptOverlays(this)}`,
+      ...this.settingsVals(), ...this.themeVals(), ...dv, ...libShellVals(this, gv, dw), ...layoutVals(this), obView: firstOverlay(this), packsView: html`${packsOverlay(packsVals(this))}${epicOverlay(epicVals(this))}${classicScriptOverlays(this)}`,
       tbText: lv.tbText || b.tbText, tbDot: lv.tbDot || b.tbDot,
       isLib, isAcc: !isLib, showClose: b.showClose && !S.launch,
       showToolbar: b.showToolbar && !isLib, showGallery: b.showGallery && !isLib && !this.gallery, showPanels: b.showGallery && !isLib && this.gallery,

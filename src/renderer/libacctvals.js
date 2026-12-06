@@ -33,7 +33,7 @@ export function acctMenuVals(app) {
 
 function bandVals(app, d) {
   const S = app.state, L = S.launch, live = L && L.running && L.acct === d.id && app.gfind(L.gid);
-  const hero = g => g.steam && g.hero ? 'url("' + g.hero + '") center 30%/cover no-repeat,' + app.gradOf(g) : app.cardBg(g);
+  const hero = g => (g.steam || g.epic) && g.hero ? 'url("' + g.hero + '") center 30%/cover no-repeat,' + app.gradOf(g) : app.cardBg(g);
   if (live) return { live: true, k: 'PLAYING NOW', name: live.name, sub: 'Started through SwapDeck', bg: hero(live), label: 'Show game', act: () => app.setState(s => ({ launch: s.launch && { ...s.launch, hidden: false } })) };
   const s = (S.sessions || []).find(x => x.sid === d.sid && app.gfind(x.gid)), g = s && app.gfind(s.gid);
   if (!g) return null;

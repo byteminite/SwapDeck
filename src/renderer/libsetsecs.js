@@ -7,6 +7,7 @@ import { tg, seg, btn, row } from './libsetui.js';
 import { openTags } from './libtags.js';
 import { startFirst } from './libfirst.js';
 import { openPacks } from './libpacks.js';
+import { openEpic, epicLine } from './libepic.js';
 
 const START = [['games', 'My games'], ['recent', 'Recently played'], ['fav', 'Favourites'], ['upd', 'Updates']];
 
@@ -44,6 +45,8 @@ export function generalSec(app, b) {
     row('Open SwapDeck on', 'The page you see first in the Library layout.', seg(START.map(([k, label]) => ({ label, on: start === k, pick: () => app.setCfg({ libStart: k }) })))),
     row('Look for Minecraft modpacks', 'Finds packs from Modrinth, CurseForge and Prism Launcher on this PC. You pick which ones go in your Library.', tg(cfg.showPacks !== false, () => app.setCfg({ showPacks: cfg.showPacks === false }), 'Look for Minecraft modpacks'), '', 'minecraft modpacks modrinth curseforge prism launcher'),
     cfg.showPacks === false ? null : row('Minecraft modpacks', packsLine(app), btn('Choose packs', () => openPacks(app), { ic: 'box' }), '', 'minecraft modpacks choose add remove'),
+    row('Look for Epic games', 'Finds games the Epic Games Launcher installed on this PC. You pick which ones go in your Library.', tg(cfg.showEpic !== false, () => app.setCfg({ showEpic: cfg.showEpic === false }), 'Look for Epic games'), '', 'epic games launcher store'),
+    cfg.showEpic === false ? null : row('Epic games', epicLine(app), btn('Choose games', () => openEpic(app), { ic: 'rocket' }), '', 'epic games choose add remove'),
     row("Show games that aren't installed", "Owned games that aren't on this PC show up in the Library.", tg(app.showNotInst(), () => app.setCfg({ showNotInstalled: !app.showNotInst() }), "Show games that aren't installed")),
     row('Keep running in the tray', cfg.tray ? 'Closing the window hides SwapDeck in the tray.' : 'Closing the window quits SwapDeck.', tg(cfg.tray, b.onTr, 'Keep running in the tray')),
     row('Open the panel with a shortcut', b.hkRec ? 'Press the new keys now. Esc cancels.' : b.hkErr || b.hkOk || 'Press the keys in any app to open or close the tray panel. Ctrl + Alt works like AltGr on many keyboards; add Shift if a character stops typing.', shortcutCtrl(app, b), cfg.tray ? '' : 'off'),

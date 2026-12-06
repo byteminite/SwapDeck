@@ -51,7 +51,7 @@ export function libFavVals(app) {
   const cards = list.map((g, i) => {
     const c = card(app, g, me, L), run = c.flag && c.flag.cls === 'run';
     const keyMove = e => { if (!mine || !e.altKey || (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight')) return c.onKey(e); e.preventDefault(); const to = ids[i + (e.key === 'ArrowLeft' ? -1 : 1)]; if (to) moveFav(app, g.id, to); };
-    return { ...c, hasHero: !!g.hero, n: i + 1, mine, run, hero: (g.steam || g.pack) && g.hero ? 'url("' + g.hero + '") center 30%/cover no-repeat,' + app.gradOf(g) : c.bg,
+    return { ...c, hasHero: !!g.hero, n: i + 1, mine, run, hero: (g.steam || g.pack || g.epic) && g.hero ? 'url("' + g.hero + '") center 30%/cover no-repeat,' + app.gradOf(g) : c.bg,
       last: run ? 'Playing now' : rel(g.lastPlayed), hours: g.hours ? Math.round(g.hours).toLocaleString() + ' h played' : '',
       playLabel: !g.installed ? 'Install' : run ? 'Running' : 'Play', onKey: keyMove, drag: dragHandlers(app, g.id, mine) };
   });
