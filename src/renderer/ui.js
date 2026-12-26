@@ -1798,6 +1798,7 @@ class App extends Component {
       pkBg: cfg.showPacks !== false ? onBg : offBg, pkX: cfg.showPacks !== false ? 'translateX(18px)' : 'translateX(0px)', onPk: () => this.setCfg({ showPacks: cfg.showPacks === false }),
       pkOn: cfg.showPacks !== false, onPkChoose: () => openPacks(this),
       pkLine: (cfg.packsAdded || []).filter(id => S.lib.some(g => g.id === id)).length + ' of ' + (S.packsFound || []).length + ' found packs are in your Library',
+      epBg: cfg.showEpic !== false ? onBg : offBg, epX: cfg.showEpic !== false ? 'translateX(18px)' : 'translateX(0px)', onEp: () => this.setCfg({ showEpic: cfg.showEpic === false }),
       epOn: cfg.showEpic !== false, onEpChoose: () => openEpic(this), epLine: epicLine(this).replace(/\.$/, ''),
       cfgOpts: cfg.steamArgs || '', onOpts: e => { const v = e.target.value; this.setState(s => ({ settings: { ...s.settings, steamArgs: v } })); clearTimeout(this._argT); this._argT = setTimeout(() => api.setSettings({ steamArgs: v }), 400); },
       pathText: nf ? 'Not found — browse to steam.exe' : S.steam.exe || '', pathFg: nf ? 'var(--bad-fg)' : 'var(--text-soft)', pathBd: nf ? 'rgba(248,113,113,.4)' : 'rgba(var(--fg-rgb),.1)',
