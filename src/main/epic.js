@@ -1,5 +1,6 @@
 // Games installed with the Epic Games Launcher, listed as games. Everything here only reads the launcher's own
-// install manifests (one .item JSON file per installed game). Games are started through the launcher's link,
+// list of installed games: the classic launcher keeps one .item JSON file per game, the rebuilt one (in preview
+// since October 2026) a single installations.jsonl. Games are started through the launcher's link,
 // the same way its own desktop shortcuts do it, so Epic signs in and starts anti-cheat as usual. SwapDeck never
 // runs the game's .exe itself and never touches the Epic account.
 
@@ -35,6 +36,39 @@ function fromManifest(m) {
   };
 }
 
+// The rebuilt launcher's data folder. It's installed per user and has no ProgramData folder at all.
+const newDataDir = () => process.env.LOCALAPPDATA ? path.join(process.env.LOCALAPPDATA, 'com.epicgames.eglv2') : null;
+const readJson = f => { try { return JSON.parse(fs.readFileSync(f, 'utf8')); } catch { return null; } };
+// "alan-wake-2" -> "Alan Wake 2"
+const fromSlug = s => typeof s === 'string' && s ? s.split('-').filter(Boolean).map(w => w[0].toUpperCase() + w.slice(1)).join(' ') : null;
+
+// installations.jsonl is a log: a header, then one line per change. The newest line of an install counts; the line
+// a removed game gets has no folder, so it drops out. Names and categories come from the launcher's catalog cache.
+function readInstallations() {
+  const dir = newDataDir(), file = dir && path.join(dir, 'installations.jsonl');
+  if (!exists(file)) return [];
+  const last = new Map();
+  for (const line of fs.readFileSync(file, 'utf8').split('\n')) {
+    try { const r = JSON.parse(line); if (r && typeof r.installationId === 'string') last.set(r.installationId, r); } catch { /* half-written line */ }
+  }
+  if (!last.size) return [];
+  const items = (readJson(path.join(dir, 'cache', 'prod', 'catalog-cache.json')) || {}).items || {};
+  const slugs = (readJson(path.join(dir, 'cache', 'prod', 'product-mapping-cache.json')) || {}).mapping || {};
+  const out = [];
+  for (const r of last.values()) {
+    // Add-ons, Fab assets and Unreal Engine aren't games. An update leaves the installed version in place, a first download has none.
+    if (r.parentInstallationId || r.isFab || r.namespace === 'ue' || (r.complete === false && !r.version)) continue;
+    const it = (items[r.itemId] || {}).item || {}, cats = (Array.isArray(it.categories) ? it.categories : []).map(c => c && c.path);
+    if (it.mainGameItem && it.mainGameItem.id && it.mainGameItem.id !== r.itemId) continue;
+    const g = fromManifest({
+      AppName: r.artifactId, InstallLocation: r.dir, LaunchExecutable: r.launchExecutable, CatalogNamespace: r.namespace, CatalogItemId: r.itemId,
+      DisplayName: it.title || fromSlug(slugs[r.namespace]) || path.basename(String(r.dir || '')), AppCategories: cats.length ? cats : null,
+    });
+    if (g) out.push({ ...g, rebuilt: true });
+  }
+  return out;
+}
+
 function readManifests() {
   const dir = manifestsDir();
   if (!exists(dir)) return [];
@@ -54,8 +88,16 @@ let cache = null, cacheAt = 0;
 function scan(enabled = true) {
   if (!enabled || process.platform !== 'win32') return [];
   if (cache && Date.now() - cacheAt < 15000) return cache;
-  let list = [];
-  try { list = readManifests(); } catch { list = []; }
+  const list = [];
+  for (const read of [readInstallations, readManifests]) {
+    let found = [];
+    try { found = read(); } catch { /* the other launcher's games still show */ }
+    // A game both launchers list (moved over to the rebuilt one) shows once, from the list where it's really there.
+    for (const g of found) {
+      const i = list.findIndex(x => x.appName === g.appName);
+      if (i < 0) list.push(g); else if (!exists(list[i].exe) && exists(g.exe)) list[i] = g;
+    }
+  }
   cache = list.map(g => ({ ...g, id: 'epic:' + hash(g.appName), label: LABEL }));
   cacheAt = Date.now();
   return cache;
@@ -63,9 +105,11 @@ function scan(enabled = true) {
 const keyOf = id => String(id).split(':')[1] || '';
 const byKey = key => (cache || scan()).find(g => keyOf(g.id) === key) || null;
 
-// The launcher's own link. Newer launchers want namespace:catalog:app; the plain app name still works for old ones.
+// The launcher's own link, written the way each launcher's desktop shortcuts write it. Old installs without the
+// namespace and catalog id still work with the plain app name.
 function launchUrl(g) {
   if (!isSafe(g.appName)) return null;
+  if (g.rebuilt && g.namespace && g.catalogId) return 'com.epicgames.launcher://apps/' + g.namespace + ':' + g.catalogId + ':' + g.appName + '?action=launch';
   const id = g.namespace && g.catalogId ? g.namespace + '%3A' + g.catalogId + '%3A' + g.appName : g.appName;
   return 'com.epicgames.launcher://apps/' + id + '?action=launch&silent=true';
 }
