@@ -35,6 +35,11 @@ export const CHANGELOG = [
         'No picture found? The cover shows the game\'s own icon on its colours',
         'Change artwork on right-click puts in your own cover or banner, and Use Epic\'s goes back',
       ]],
+      ['Games with their own launcher', [
+        'Start Assetto Corsa through Content Manager, and your setup now stays on until you close Content Manager. Going back to change the car or the track no longer puts your monitors back or closes your companion apps',
+        'Close the launcher in the middle of a race, and SwapDeck waits for the game to close too',
+        'Recently played shows it as one session, and only counts the time in the game',
+      ]],
       ['Good to know', [
         'Epic accounts need Epic\'s rebuilt launcher, which Epic still calls a preview. With the older launcher you still get your installed games',
         'You sign in to Epic in its own launcher, never in SwapDeck. SwapDeck reads the list of games the launcher keeps on your PC, and saves only the account\'s name and that list',
@@ -43,6 +48,7 @@ export const CHANGELOG = [
         'Covers come from Epic\'s public servers with no sign-in. Only the picture\'s link or the game\'s name is used',
         'Remove from Library on right-click only takes a game out of SwapDeck. Epic still has it',
         'Launch options aren\'t available for Epic games: the launcher\'s link can\'t pass them on',
+        'A launcher that keeps running in the tray still counts as open. Quit it from the tray, or press Stop, to put everything back',
       ]],
     ],
   },

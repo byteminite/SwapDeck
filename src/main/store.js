@@ -176,12 +176,13 @@ function setDisplaySaved(v) { data.displaySaved = v; save(); }
 const resProfiles = () => data.resProfiles;
 function setResProfiles(v) { data.resProfiles = v; save(); }
 const playLog = () => data.playLog;
-function addPlay(sid, gid, ms, setup) {
+// start: when it began, if the time played has gaps in it (a game started again and again from its launcher).
+function addPlay(sid, gid, ms, setup, start) {
   if (!sid || !gid) return;
   const a = data.playLog[sid] = data.playLog[sid] || {};
   const e = a[gid] = a[gid] || { ms: 0, n: 0, last: 0 };
   e.ms += Math.max(0, ms || 0); e.n++; e.last = Date.now();
-  const entry = { sid, gid, start: Date.now() - Math.max(0, ms || 0), ms: Math.max(0, ms || 0) };
+  const entry = { sid, gid, start: start || Date.now() - Math.max(0, ms || 0), ms: Math.max(0, ms || 0) };
   if (setup && (setup.disp || setup.res || setup.snd || (setup.apps && setup.apps.length) || setup.script)) entry.setup = setup;
   data.sessions.unshift(entry);
   data.sessions.length = Math.min(data.sessions.length, 300);

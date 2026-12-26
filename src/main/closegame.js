@@ -40,4 +40,4 @@ async function findProcs(target) {
   return parse(await run('find', target)).procs.map(p => p.pid).filter(Number.isInteger);
 }
 
-module.exports = { closeGame, targetOf, findProcs };
+module.exports = { closeGame, targetOf, findProcs, realPath };

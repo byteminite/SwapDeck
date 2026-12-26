@@ -28,7 +28,7 @@ export function launchScreen(L) {
 ${L.note ? html`<button class="ln-note" onClick=${L.onCopy}>${L.noteCopied ? 'Copied' : 'Note: ' + L.note}</button>` : null}
 </div></div>
 <div class="ln-panel">${L.ask ? askPanel(L) : L.failed ? html`<h3>Something went wrong</h3><div class="ln-err">${icon('alert', 16)}<span>${L.error}</span></div>${L.steps.length ? steps(L.steps) : null}<div class="ln-sub">Your display and sound are back to how they were.</div>`
-  : html`<h3>${L.running ? 'Your setup is on' : 'Getting your setup ready'}</h3><div class="ln-sub">${L.running ? 'SwapDeck puts everything back when the game closes.' : 'This takes a few seconds.'}</div>
+  : html`<h3>${L.running ? 'Your setup is on' : 'Getting your setup ready'}</h3><div class="ln-sub">${L.running ? 'SwapDeck puts everything back when ' + (L.via ? 'you close ' + L.via : 'the game closes') + '.' : 'This takes a few seconds.'}</div>
 <div class="ln-bar"><i style=${'width:' + (L.running ? 100 : L.pct) + '%'}></i></div>${steps(L.steps)}`}
 ${L.ask ? null : L.running ? html`<div class="ln-acts"><button class="ln-btn" onClick=${L.onStop}>${icon('x', 15)}Stop</button><button class="ln-cta" onClick=${L.onHide}>${icon('grid', 16)}Back to library</button></div><div class="ln-hint">${L.hint}</div>`
     : L.failed ? html`<div class="ln-acts"><button class="ln-btn" onClick=${L.onHide}>${icon('grid', 15)}Back to library</button><button class="ln-btn" onClick=${L.onPage}>${icon('info', 15)}Game page</button><button class="ln-cta" onClick=${L.onRetry}>${icon('history', 16)}Try again</button></div>`

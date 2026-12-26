@@ -51,10 +51,10 @@ export function launchVals(app) {
   const pct = Math.round(Math.min(L.step, shown.length) / Math.max(1, shown.length) * 100);
   const hide = () => app.setState(s => ({ launch: s.launch && { ...s.launch, hidden: true } }));
   const show = () => app.setState(s => ({ launch: s.launch && { ...s.launch, hidden: false } }));
-  const hint = L.changed ? (L.restore ? 'Back to library keeps the game running. Quitting the game puts your display back. Stop never closes the game.' : 'Restore is off, so the display stays as it is after you quit.') : 'Back to library keeps the game running. Stop never closes the game.';
+  const hint = L.changed ? (L.restore ? 'Back to library keeps the game running. ' + (L.via ? 'Closing ' + L.via : 'Quitting the game') + ' puts your display back. Stop never closes the game.' : 'Restore is off, so the display stays as it is after you quit.') : 'Back to library keeps the game running. Stop never closes the game.';
   const screen = L.hidden ? null : {
     name: g.name, bg: (g.steam || g.epic) && g.hero ? 'url("' + g.hero + '") center/cover no-repeat,' + app.gradOf(g) : app.cardBg(g), cover: app.cardBg(g),
-    running: !!L.running, pct, steps: shown.map((s, i) => stepRow(s, i, { ...L, failed: !!L.ask && L.ask.kind === 'fail' })), hint, ask: askVals(L.ask),
+    running: !!L.running, via: L.via, pct, steps: shown.map((s, i) => stepRow(s, i, { ...L, failed: !!L.ask && L.ask.kind === 'fail' })), hint, ask: askVals(L.ask),
     asPill: !g.steam ? [] : switching ? [{ bg: avBg(from), ini: from.avatar ? '' : from.ini }, { bg: avBg(a), ini: a.avatar ? '' : a.ini }] : a ? [{ bg: avBg(a), ini: a.avatar ? '' : a.ini }] : [],
     asArrow: switching, asText: !g.steam ? (g.pack ? 'Minecraft through ' + g.pack.label : g.epic ? 'Through the Epic Games Launcher' : 'No Steam account needed') : switching ? 'Switching to ' + a.name : a ? 'Playing as ' + a.name : 'Playing on the signed-in account',
     note: (g.note || '').trim(), noteCopied: !!S.lNoteCopied, onCopy: () => app.copyNote(g.note),

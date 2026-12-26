@@ -1561,7 +1561,7 @@ class App extends Component {
       gLaunchCustom: !!g.launcher, gLaunchName: g.launcher ? g.launcher.split('\\').pop().replace(/\.exe$/i, '') : 'Steam',
       gLaunchPath: g.launcher || 'steam://rungameid/' + g.appid, gLaunchPickLbl: g.launcher ? 'Change…' : 'Choose .exe…',
       gLaunchBd: g.launcher ? 'rgba(var(--accent-rgb),.45)' : 'rgba(var(--fg-rgb),.1)', gLaunchBg: g.launcher ? 'rgba(var(--accent-rgb),.05)' : 'transparent',
-      gLaunchHint: g.launcher ? 'Play signs in to the right Steam account, then opens this instead of the game. Playtime is still tracked when it starts ' + g.name + '.' : 'Use a launcher such as Content Manager instead of starting the game directly.',
+      gLaunchHint: g.launcher ? 'Play signs in to the right Steam account, then opens this instead of the game. Your setup stays on until you close it, however often ' + g.name + ' starts and stops.' : 'Use a launcher such as Content Manager instead of starting the game directly.',
       onGLaunchPick: async () => { const p = await api.libPickApp(); if (!p) return; this.gmut(g.id, { launcher: p }); this.gset(g.id, { launcher: p }); },
       onGLaunchReset: () => { this.gmut(g.id, { launcher: null }); this.gset(g.id, { launcher: null }); },
       cScheme: (S.settings.base || 'dark') === 'light' ? 'light' : 'dark',
@@ -1627,7 +1627,7 @@ class App extends Component {
       lPct: Math.round(L.step / Math.max(1, L.steps.length - 1) * 100) + '%', lBarBg: L.running ? '#4ade80' : 'linear-gradient(90deg,var(--accent),var(--accent-2))',
       lSteps: L.steps.map((s, i) => { const done = i < L.step, act = i === L.step, live = act && L.running; return { label: s.label, sub: s.sub || '', hasSub: !!s.sub, done: done && !s.skip, skipped: done && !!s.skip, active: act && !L.running, todo: i > L.step, live, color: live ? 'var(--ok-fg)' : done && s.skip ? 'var(--text-subtle)' : done ? 'var(--text-soft)' : act ? 'var(--accent-strong)' : 'var(--text-subtle)' }; }),
       lStopLbl: changed && L.restore ? 'Stop · Restore display' : 'Stop tracking', onLStop: () => this.stopGame(), onLHide: () => this.setState(s => ({ launch: s.launch && { ...s.launch, hidden: true } })),
-      lRunHint: changed ? (L.restore ? 'Quitting the game puts your display back' + (nm ? ' (' + nm.label + ' primary)' : '') + '. Stop only stops tracking; it never closes the game.' : 'Restore is off, so the display stays as it is after you quit.') : 'SwapDeck tracks playtime while the game runs. Stop never closes the game.',
+      lRunHint: changed ? (L.restore ? (L.via ? 'Closing ' + L.via : 'Quitting the game') + ' puts your display back' + (nm ? ' (' + nm.label + ' primary)' : '') + '. Stop only stops tracking; it never closes the game.' : 'Restore is off, so the display stays as it is after you quit.') : 'SwapDeck tracks playtime while the game runs. Stop never closes the game.',
       gRunOn: L.running, gRunName: lg.name, gRunHasMon: !!lmon || !!L.res, gRunMon: (lmon ? lmon.label : L.res || '').toUpperCase(),
       tbText: (L.running ? 'playing ' : 'launching ') + lg.name + (lmon ? ' · ' + lmon.label : ''), tbDot: changed ? 'var(--accent)' : '#4ade80',
     };

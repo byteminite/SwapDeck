@@ -15,6 +15,7 @@ const library = require('./library');
 const modpacks = require('./modpacks');
 const epic = require('./epic');
 const { watchEpic } = require('./epicwatch');
+const { watchLauncher } = require('./launcherwatch');
 const epicaccounts = require('./epicaccounts');
 const beforelaunch = require('./beforelaunch');
 const mcworlds = require('./mcworlds');
@@ -34,7 +35,7 @@ function createPlayer({ getLoc, accounts, switchTo, send, applyNormal, beforeLau
 
   const emit = s => send('launch', {
     gid: s.gid, steps: s.steps, step: s.step, running: s.running,
-    mon: s.monId, res: s.resTxt, changed: s.changed, mode: s.mode, restore: s.restore, acct: s.acct, script: s.script, scriptId: s.scriptId, ask: s.ask,
+    mon: s.monId, res: s.resTxt, changed: s.changed, mode: s.mode, restore: s.restore, acct: s.acct, script: s.script, scriptId: s.scriptId, ask: s.ask, via: s.via,
   });
 
   async function end(reason, error) {
@@ -57,9 +58,10 @@ function createPlayer({ getLoc, accounts, switchTo, send, applyNormal, beforeLau
     const cfg = store.gameCfg(s.gid);
     const ms = s.runningAt ? Date.now() - s.runningAt : 0;
     // Steam, modpack and Epic games count from when the game itself was seen running, not from the launch.
-    const played = s.steam || s.pack || s.epic ? (s.seenAt ? Date.now() - s.seenAt : 0) : ms;
+    // Through a launcher only the time in the game counts, not the time spent choosing the next race.
+    const played = s.via ? s.playedMs + (s.onSince ? Date.now() - s.onSince : 0) : s.steam || s.pack || s.epic ? (s.seenAt ? Date.now() - s.seenAt : 0) : ms;
     store.setGameCfg(s.gid, { lastPlayed: Date.now(), playMs: (cfg.playMs || 0) + (s.steam ? 0 : played) });
-    if (s.logAcct && played > 0) store.addPlay(s.logAcct, s.gid, played, s.setup);
+    if (s.logAcct && played > 0) store.addPlay(s.logAcct, s.gid, played, s.setup, s.via ? s.seenAt : 0);
     send('launch-end', { gid: s.gid, reason, error: error || null, restored, restoreErr, hadMon: !!s.saved, restoreOn: s.restore, monId: s.monId, res: s.resTxt });
   }
 
@@ -148,6 +150,7 @@ function createPlayer({ getLoc, accounts, switchTo, send, applyNormal, beforeLau
     const s = session = {
       gid: id, appid: g.appid, steam: g.steam, pack: !!pack, epic: !!epicGame, stopWatch: null, steps, step: 0, running: false,
       monId: needD ? mon.id : null, resTxt: needR ? resTxt : null, changed: needD || needR, mode: g.display.mode, restore: g.display.restore, acct: acc ? acc.sid : null,
+      via: viaLauncher ? path.basename(g.launcher).replace(/\.exe$/i, '') : null, playedMs: 0, onSince: 0,
       saved: null, runningAt: 0, timer: null, seenAt: 0, prevAudio: null, closeOnEnd: [], script: script ? script.name : null, scriptId: script ? script.id : (g.scripts || []).length ? 'none' : null, ask: null, decide: null,
       logAcct: acc ? acc.sid : g.steam ? st.activeSid || null : 'local',
       // What the game was set up with, kept on the session so Recently played can show it.
@@ -155,6 +158,7 @@ function createPlayer({ getLoc, accounts, switchTo, send, applyNormal, beforeLau
       setup: { disp: mon ? mon.label : null, res: res ? res.name : null, snd: dev ? dev.name : null, apps: apps.map(a => path.basename(a.path, '.exe')), script: script ? script.name : null },
     };
     emit(s);
+    let launcherPid = null;
     try {
       if (needSw) {
         const r = await switchTo(acc.sid, { forPlay: true });
@@ -213,14 +217,11 @@ function createPlayer({ getLoc, accounts, switchTo, send, applyNormal, beforeLau
       } else if (epicGame) {
         await epic.launch(epicGame);
       } else if (viaLauncher) {
-        // A launcher such as Content Manager: start it instead of the game. Steam stays signed in,
-        // and the game is tracked through Steam's RunningAppID as usual once the launcher starts it.
+        // A launcher such as Content Manager: start it instead of the game. Steam stays signed in, and the
+        // session lasts until both the launcher and the game are closed (launcherwatch.js).
         const child = spawn(g.launcher, steam.splitArgs(g.opts), { cwd: path.dirname(g.launcher), detached: true, stdio: 'ignore', windowsHide: false });
         child.on('error', e => { if (session === s) end('error', 'Couldn\'t start ' + path.basename(g.launcher) + ': ' + e.message); });
-        // A launcher that exits within seconds handed off to a copy that was already open (Content Manager
-        // does this), so keep waiting. Closing it later without ever starting the game ends the session.
-        const launchedAt = Date.now();
-        child.on('exit', () => { if (session === s && !s.seenAt && Date.now() - launchedAt > 10000) end('exit'); });
+        launcherPid = child.pid;
         child.unref();
       } else if (g.steam) {
         steam.start(loc.exe, store.settings().steamArgs, ['-applaunch', String(g.appid), ...steam.splitArgs(g.opts)]);
@@ -248,7 +249,16 @@ function createPlayer({ getLoc, accounts, switchTo, send, applyNormal, beforeLau
         onGone: () => end('exit'),
         onNotSeen: () => send('notice', { type: 'info', title: "SwapDeck can't see " + g.name + ' running yet', msg: "The Epic Games Launcher may still be signing in or updating it. If it didn't start, press Stop to put your display and sound back." }),
       });
-      if (g.steam) {
+      if (viaLauncher) s.stopWatch = watchLauncher({
+        exe: g.launcher, pid: launcherPid, isCurrent: () => session === s,
+        gameOn: async () => { const r = await steam.readSteamReg(); return r ? String(r.runningAppId) === String(g.appid) : null; },
+        onGame: (on, at) => {
+          if (on) { if (!s.seenAt) s.seenAt = at; s.onSince = at; }
+          else { s.playedMs += at - s.onSince; s.onSince = 0; }
+        },
+        onDone: () => end('exit'),
+      });
+      else if (g.steam) {
         // Steam reports the running game in the registry (RunningAppID). Wait for it to appear, then to go away.
         let seen = false, gone = 0;
         const startedAt = Date.now();
@@ -258,7 +268,7 @@ function createPlayer({ getLoc, accounts, switchTo, send, applyNormal, beforeLau
           if (!r) return;
           if (String(r.runningAppId) === String(g.appid)) { if (!seen) s.seenAt = Date.now(); seen = true; gone = 0; }
           else if (seen && ++gone >= 2) end('exit');
-          else if (!seen && !viaLauncher && Date.now() - startedAt > 180000) {
+          else if (!seen && Date.now() - startedAt > 180000) {
             // Never showed up (it failed to start, or quit within seconds). Stop watching and tell the user.
             clearInterval(s.timer);
             send('notice', { type: 'warning', title: "SwapDeck can't see " + g.name + ' running', msg: 'If it already closed or never started, press Stop to put your display and sound back.' });
@@ -387,7 +397,7 @@ function createPlayer({ getLoc, accounts, switchTo, send, applyNormal, beforeLau
     } catch (e) { return { ok: false, error: e.message }; } finally { testing = false; }
   }
 
-  const current = () => session && { gid: session.gid, steps: session.steps, step: session.step, running: session.running, mon: session.monId, res: session.resTxt, changed: session.changed, mode: session.mode, restore: session.restore, acct: session.acct, script: session.script, scriptId: session.scriptId, ask: session.ask };
+  const current = () => session && { gid: session.gid, steps: session.steps, step: session.step, running: session.running, mon: session.monId, res: session.resTxt, changed: session.changed, mode: session.mode, restore: session.restore, acct: session.acct, script: session.script, scriptId: session.scriptId, ask: session.ask, via: session.via };
 
   return { play, stop, stopClose, restoreNow, test, testRes, current, decide };
 }
