@@ -1,6 +1,7 @@
 // Covers for Epic games: the tall cover and the wide banner from the game's Epic Store page, saved once into
 // SwapDeck's own folder so they show offline. The store page is found from the game's name and only used when
 // its catalog namespace matches the installed game's, so a similar name never brings in another game's art.
+// Games from a rebuilt launcher come with their own picture links (its catalog cache), so those are used first.
 // Whenever that fails, the game's own .exe icon is used instead (and your own picture always wins).
 
 const fs = require('fs');
@@ -12,6 +13,9 @@ const ART_HOSTS = /(^|\.)(unrealengine\.com|epicgames\.com)$/i;
 const RETRY_MS = 3 * 24 * 3600 * 1000; // a game the store didn't know is asked about again after a few days
 const OFFLINE_MS = 10 * 60000;         // no answer (offline, store down): ask again this soon, or after a restart
 const MAX_BYTES = 8 * 1024 * 1024;
+const ROUND = 12; // games per round: covers of a big library appear while the rest still loads
+// Epic's picture server sends a smaller copy when asked (a cover is about 40 KB instead of 450).
+const SIZE = { cover: '?h=800&quality=medium&resize=1&w=600', hero: '?h=720&quality=medium&resize=1&w=1280' };
 const KINDS = { cover: 'cover.jpg', hero: 'hero.jpg', icon: 'icon.png' };
 
 const dir = () => path.join(app.getPath('userData'), 'epic-art');
@@ -71,32 +75,37 @@ async function download(url, file) {
 
 // The .exe's own icon, as a fallback picture (and for the "Found Epic games" list).
 async function saveIcon(game, key) {
-  if (has(key, 'icon') || !fs.existsSync(game.exe)) return;
+  if (has(key, 'icon') || !game.exe || !fs.existsSync(game.exe)) return;
   const img = await app.getFileIcon(game.exe, { size: 'large' }).catch(() => null);
   if (!img || img.isEmpty()) return;
   fs.mkdirSync(dir(), { recursive: true });
   fs.writeFileSync(fileOf(key, 'icon'), img.toPNG());
 }
 
-// Store art for one game, once. Returns true when a new picture was saved. Only a real answer from the store counts
-// as asked: when it can't be reached, the game is tried again soon.
+// Store art for one game, once. Returns true when a new picture was saved. A game that isn't installed only gets its
+// banner when its page is opened (wantHero). game.pics are the launcher's own links for exactly this game. Only a real
+// answer counts as asked: when Epic can't be reached, the game is tried again soon.
 const offlineAt = new Map();
-async function fetchStoreArt(game, key) {
-  if (has(key, 'cover') && has(key, 'hero')) return false;
-  const last = readTried()[key];
+async function fetchStoreArt(game, key, wantHero) {
+  const missing = () => (wantHero ? ['cover', 'hero'] : ['cover']).filter(k => !has(key, k));
+  if (!missing().length) return false;
+  const mark = wantHero ? key : key + ':cover', last = readTried()[mark];
   if ((last && Date.now() - last < RETRY_MS) || Date.now() - (offlineAt.get(key) || 0) < OFFLINE_MS) return false;
   fs.mkdirSync(dir(), { recursive: true });
   let got = false, reached = true;
   const failed = () => { reached = false; offlineAt.set(key, Date.now()); return false; };
-  const pics = await storePictures(game).catch(failed) || {};
-  for (const kind of ['cover', 'hero']) {
-    if (!has(key, kind) && pics[kind]) got = (await download(pics[kind], fileOf(key, kind)).catch(failed)) || got;
+  const save = async (kind, url) => { got = (await download(url, fileOf(key, kind)).catch(failed)) || got; };
+  for (const kind of missing()) if (game.pics && game.pics[kind]) await save(kind, game.pics[kind].split('?')[0] + SIZE[kind]);
+  if (reached && missing().length) {
+    const pics = await storePictures(game).catch(failed) || {};
+    for (const kind of missing()) if (pics[kind]) await save(kind, pics[kind]);
   }
-  if (reached && (!has(key, 'cover') || !has(key, 'hero'))) markTried(key);
+  if (reached && missing().length) markTried(mark);
   return got;
 }
 
-// Fetches what's missing for these games, a few at a time. Resolves to how many games got new pictures.
+// Fetches what's missing for these games, a round at a time. Resolves to how many games got new pictures; ask again
+// while it isn't 0.
 let running = null;
 function ensure(games, keyOf) {
   if (running) return running;
@@ -105,11 +114,11 @@ function ensure(games, keyOf) {
     for (const g of games) {
       const key = keyOf(g.id);
       await saveIcon(g, key).catch(() => {});
-      if (await fetchStoreArt(g, key).catch(() => false)) n++;
+      if (await fetchStoreArt(g, key, !!g.exe).catch(() => false) && ++n >= ROUND) break;
     }
     return n;
   })().finally(() => { running = null; });
   return running;
 }
 
-module.exports = { has, fileOf, ensure, saveIcon, slugsOf };
+module.exports = { has, fileOf, ensure, fetchStoreArt, saveIcon, slugsOf };

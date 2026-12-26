@@ -8,6 +8,8 @@ import { accountsOf } from './libgrid.js';
 const avBg = a => a.avatar ? 'url("' + a.avatar + '") center/cover no-repeat,#111' : a.grad;
 
 function whoLine(app, g) {
+  const own = g.epic ? accountsOf(g).map(id => app.findEpic(id)).filter(Boolean) : [];
+  if (own.length) return { faces: own.slice(0, 4).map(avBg), text: 'Owned by ' + own.map(o => o.name).join(', ') + ' on Epic Games' };
   if (!g.steam) return { faces: [], text: g.pack ? 'Plays in ' + g.pack.label : g.epic ? 'Plays in Epic Games' : 'No Steam account needed' };
   const a = g.acct && app.find(g.acct);
   if (a) return { faces: [avBg(a)], text: 'Plays as ' + a.name };
@@ -17,7 +19,7 @@ function whoLine(app, g) {
 
 function playButton(g, L) {
   const run = !!(L && L.gid === g.id);
-  if (!g.installed) return g.epic ? ['Not installed', 'download', true] : ['Install via Steam', 'download', false];
+  if (!g.installed) return [g.epic ? 'Install via Epic' : 'Install via Steam', 'download', false];
   if (run) return [L.running ? 'Running' : 'Starting', 'play', true];
   return ['Play', 'play', false];
 }

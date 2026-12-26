@@ -15,6 +15,7 @@ const library = require('./library');
 const modpacks = require('./modpacks');
 const epic = require('./epic');
 const { watchEpic } = require('./epicwatch');
+const epicaccounts = require('./epicaccounts');
 const beforelaunch = require('./beforelaunch');
 const mcworlds = require('./mcworlds');
 
@@ -77,7 +78,13 @@ function createPlayer({ getLoc, accounts, switchTo, send, applyNormal, beforeLau
     if (g.steam && !g.installed) { await shell.openExternal('steam://install/' + g.appid); return { ok: true, install: true }; }
     if (g.steam && !loc.exe) return { ok: false, code: 'NOT_FOUND', error: 'Steam not found' };
     if (g.pack && !g.installed) return { ok: false, error: "This modpack's folder is gone. It may have been deleted in " + g.pack.label + '.' };
-    if (g.epic && !g.installed) return { ok: false, error: "This game isn't installed any more. Install it again in the Epic Games Launcher." };
+    // A game an added Epic account owns: the launcher opens its own install window, like Steam does.
+    if (g.epic && !g.installed) {
+      const mine = epicaccounts.owned().get(g.id), url = mine && epicaccounts.installUrl(mine);
+      if (!url) return { ok: false, error: "This game isn't installed any more. Install it again in the Epic Games Launcher." };
+      try { await shell.openExternal(url); } catch { return { ok: false, error: "Windows couldn't open the Epic Games Launcher. Is it still installed?" }; }
+      return { ok: true, install: true };
+    }
     if (!g.steam && !g.installed) return { ok: false, error: 'The game\'s .exe is missing: ' + g.exe };
     const pack = g.pack ? modpacks.scan().find(p => p.id === g.id) : null;
     if (g.pack && !pack) return { ok: false, error: g.pack.label + " doesn't list this modpack any more." };

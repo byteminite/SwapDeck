@@ -4,7 +4,7 @@
 .am-h{display:flex;align-items:center;justify-content:space-between;padding:10px 10px 8px}
 .am-h b{font:700 14px 'Geist',sans-serif}
 .am-h span{font:500 11.5px 'Geist',sans-serif;color:var(--text-subtle)}
-.am-list{max-height:min(420px,calc(100vh - 260px));overflow:auto}
+.am-list{max-height:min(520px,calc(100vh - 220px));overflow:auto}
 .am-row{display:flex;align-items:center;gap:11px;padding:8px 10px;border-radius:13px;cursor:pointer}
 .am-row:hover{background:var(--ls-surface-2)}
 .am-row.cur{background:rgba(var(--accent-rgb),.08)}

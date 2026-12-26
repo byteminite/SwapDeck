@@ -75,7 +75,7 @@
   // ---- settings and profiles ----
   const settings = {
     steamExe: null, launchAfter: false, defaultGame: null, closeAfter: false, steamArgs: '', uiScale: 'auto', base: 'dark', accent: 'cyan', customAccent: '#c084fc',
-    followTag: false, reduceMotion: false, startView: 'acc', accountStyle: 'grid', layout: 'classic', favOrder: [], spRecent: [], hiddenAccts: [], hideNames: false, libStart: 'games', tagMade: [], hiddenGames: [], notesRead: [], stopPref: 'ask', darkBase: 'dark', showPacks: true, packsAdded: [], packsSeen: [], showEpic: true, epicAdded: ['epic:0000000000000001'], epicSeen: ['epic:0000000000000001'], obDone: true, tray: true, hotkeyOn: false, hotkey: 'Ctrl+Alt+S', tagList: [], tagColors: {}, lastSeenVersion: VERSION,
+    followTag: false, reduceMotion: false, startView: 'acc', accountStyle: 'grid', layout: 'classic', favOrder: [], spRecent: [], hiddenAccts: [], hideNames: false, libStart: 'games', tagMade: [], hiddenGames: [], notesRead: [], stopPref: 'ask', darkBase: 'dark', showPacks: true, packsAdded: [], packsSeen: [], showEpic: true, showEpicOwned: true, epicAcctSeen: ['ea:0000000000000002'], epicAdded: ['epic:0000000000000001'], epicSeen: ['epic:0000000000000001'], obDone: true, tray: true, hotkeyOn: false, hotkey: 'Ctrl+Alt+S', tagList: [], tagColors: {}, lastSeenVersion: VERSION,
     normalOn: [MON('DELL S2721DGF').id, MON('ASUS VG249').id], normalMon: MON('DELL S2721DGF').id, scaleBase: 0.9, startup: true,
   };
   try { if (matchMedia('(prefers-color-scheme: light)').matches) settings.base = 'light'; } catch {}
@@ -129,9 +129,21 @@
   const epicGame = (n, name, hours, ago, o = {}) => ({ id: 'epic:' + String(n).padStart(16, '0'), steam: false, epic: { label: 'Epic Games' }, name,
     exe: ['D:', 'Games', 'Epic Games', name.replace(/\s/g, ''), name.replace(/\s/g, '') + '.exe'].join(String.fromCharCode(92)), installed: true, folder: ['D:', 'Games', 'Epic Games', name.replace(/\s/g, '')].join(String.fromCharCode(92)), acct: null, opts: '',
     display: { mon: null, mode: 'primary', restore: true, res: null, ...(o.display || {}) }, audio: o.audio || null, apps: [], tags: o.tags || [], fav: false, note: '', scripts: [], lastScript: null,
-    img: o.img || null, iconArt: !!o.iconArt, hero: o.hero || null, artCover: false, artHero: false, heroPos: 30, iconMode: 'gen', lastPlayed: ago == null ? 0 : now - ago, hours });
+    img: o.img || null, iconArt: !!o.iconArt, hero: o.hero || null, artCover: false, artHero: false, heroPos: 30, iconMode: 'gen', lastPlayed: ago == null ? 0 : now - ago, hours, eo: o.eo || [] });
+  // Made-up Epic accounts and the games they own (the real app reads the list the Epic Games Launcher keeps on the PC).
+  const epicAccts = [{ id: 'ea:0000000000000001', name: 'Harborlight', current: true, listAt: now - 40 * 60e3 }, { id: 'ea:0000000000000002', name: 'Owlet', current: false, listAt: now - 3 * D }];
+  let epicOn = ['ea:0000000000000001'];
+  const ownedArt = (name, a, b, c, shape) => {
+    const pic = (w, h, move, text) => epicSvg('viewBox="0 0 ' + w + ' ' + h + '"><defs><linearGradient id="a" x1="0" y1="0" x2=".4" y2="1"><stop offset="0" stop-color="' + a + '"/><stop offset=".6" stop-color="' + b + '"/><stop offset="1" stop-color="' + c + '"/></linearGradient></defs><rect width="' + w + '" height="' + h + '" fill="url(#a)"/><g transform="translate(' + move + ')">' + shape + '</g>' + text);
+    const words = name.toUpperCase().split(' ').map((t, i) => '<text x="300" y="' + (200 + i * 86) + '" font-family="Arial Black,Arial" font-weight="900" font-size="84" fill="#fff" text-anchor="middle" letter-spacing="-2">' + t + '</text>').join('');
+    return { img: pic(600, 800, '0 0', words), hero: pic(1920, 620, '1190 -120', '') };
+  };
+  const owned = (n, name, eo, ...art) => ({ ...epicGame(n, name, 0, null, ownedArt(name, ...art)), installed: false, exe: null, folder: null, eo });
   const lib = [
-    epicGame(1, 'Neon Drift', 14.2, 1 * D, { img: EPIC_ART.cover, hero: EPIC_ART.hero, tags: ['racing'], display: { mon: MON('LG ULTRAWIDE').id, mode: 'only' } }),
+    owned(11, 'Harbor Kings', [1], '#0b2b45', '#1f7a8c', '#f2b56b', '<circle cx="430" cy="430" r="80" fill="#ffd9a0"/><path d="M0 640h600v160H0z" fill="#08202f"/><path d="M90 640l60-90h260l80 90z" fill="#d1495b"/><path d="M240 550V380h16v170zM256 390l110 90H256z" fill="#f7f1e3"/>'),
+    owned(12, 'Signal Nine', [1, 2], '#10131f', '#2b3a67', '#e76f51', '<g fill="none" stroke="#ffb4a2" stroke-width="10"><circle cx="300" cy="540" r="60"/><circle cx="300" cy="540" r="130" opacity=".6"/><circle cx="300" cy="540" r="200" opacity=".3"/></g><circle cx="300" cy="540" r="22" fill="#fff"/>'),
+    owned(13, 'Paper Moons', [2], '#3a2a5d', '#a06cd5', '#ffd6e0', '<circle cx="300" cy="500" r="150" fill="#fff4d6"/><circle cx="360" cy="460" r="140" fill="#a06cd5"/><path d="M0 700l150-70 150 60 160-80 140 60v130H0z" fill="#2a1d47"/>'),
+    epicGame(1, 'Neon Drift', 14.2, 1 * D, { img: EPIC_ART.cover, hero: EPIC_ART.hero, tags: ['racing'], display: { mon: MON('LG ULTRAWIDE').id, mode: 'only' }, eo: [1] }),
     // No store cover found: the game's own icon on its colours.
     epicGame(2, 'Tiny Outpost', 3.5, 8 * D, { img: EPIC_ART.icon, iconArt: true }),
     game('730', 'Counter-Strike 2', 'Counter-Strike Global Offensive', 'NightOwl', 412.5, 50 * 60e3, { opts: '-novid -high +fps_max 0', display: { res: 'r1700000000001' }, tags: ['fps'], fav: true }),
@@ -157,8 +169,11 @@
     pack('modrinth', 'Modrinth', 'Fabulously Optimized', 12.4, 3 * D, 'data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2064%2064%22%3E%3Crect%20width%3D%2264%22%20height%3D%2264%22%20fill%3D%22%238a5a36%22/%3E%3Crect%20width%3D%2264%22%20height%3D%2222%22%20fill%3D%22%235bbf4a%22/%3E%3Crect%20x%3D%228%22%20y%3D%228%22%20width%3D%228%22%20height%3D%228%22%20fill%3D%22%233f8f33%22/%3E%3Crect%20x%3D%2232%22%20y%3D%2216%22%20width%3D%228%22%20height%3D%228%22%20fill%3D%22%233f8f33%22/%3E%3Crect%20x%3D%2248%22%20y%3D%228%22%20width%3D%228%22%20height%3D%228%22%20fill%3D%22%233f8f33%22/%3E%3Crect%20x%3D%2216%22%20y%3D%2232%22%20width%3D%228%22%20height%3D%228%22%20fill%3D%22%233f8f33%22/%3E%3Crect%20x%3D%2240%22%20y%3D%2240%22%20width%3D%228%22%20height%3D%228%22%20fill%3D%22%233f8f33%22/%3E%3Crect%20x%3D%228%22%20y%3D%2248%22%20width%3D%228%22%20height%3D%228%22%20fill%3D%22%233f8f33%22/%3E%3Crect%20x%3D%2248%22%20y%3D%2248%22%20width%3D%228%22%20height%3D%228%22%20fill%3D%22%233f8f33%22/%3E%3Crect%20x%3D%2224%22%20y%3D%2224%22%20width%3D%228%22%20height%3D%228%22%20fill%3D%22%233f8f33%22/%3E%3C/svg%3E'),
     pack('curseforge', 'CurseForge', 'All the Mods 10', 31.8, 6 * D, 'data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2064%2064%22%3E%3Crect%20width%3D%2264%22%20height%3D%2264%22%20fill%3D%22%232a2550%22/%3E%3Crect%20width%3D%2264%22%20height%3D%2222%22%20fill%3D%22%237c5cf0%22/%3E%3Crect%20x%3D%228%22%20y%3D%228%22%20width%3D%228%22%20height%3D%228%22%20fill%3D%22%23b9a6ff%22/%3E%3Crect%20x%3D%2232%22%20y%3D%2216%22%20width%3D%228%22%20height%3D%228%22%20fill%3D%22%23b9a6ff%22/%3E%3Crect%20x%3D%2248%22%20y%3D%228%22%20width%3D%228%22%20height%3D%228%22%20fill%3D%22%23b9a6ff%22/%3E%3Crect%20x%3D%2216%22%20y%3D%2232%22%20width%3D%228%22%20height%3D%228%22%20fill%3D%22%23b9a6ff%22/%3E%3Crect%20x%3D%2240%22%20y%3D%2240%22%20width%3D%228%22%20height%3D%228%22%20fill%3D%22%23b9a6ff%22/%3E%3Crect%20x%3D%228%22%20y%3D%2248%22%20width%3D%228%22%20height%3D%228%22%20fill%3D%22%23b9a6ff%22/%3E%3Crect%20x%3D%2248%22%20y%3D%2248%22%20width%3D%228%22%20height%3D%228%22%20fill%3D%22%23b9a6ff%22/%3E%3Crect%20x%3D%2224%22%20y%3D%2224%22%20width%3D%228%22%20height%3D%228%22%20fill%3D%22%23b9a6ff%22/%3E%3C/svg%3E'),
   ];
+  const byAcct = (g, id) => (g.eo || []).includes(+id.slice(-1));
+  const epicOwners = g => epicOn.filter(id => byAcct(g, id));
   // Like the real app: modpacks are found, but only the ones added in Choose packs are in the Library.
-  const libShown = () => lib.filter(g => (!g.pack || (settings.showPacks !== false && settings.packsAdded.includes(g.id))) && (!g.epic || (settings.showEpic !== false && settings.epicAdded.includes(g.id))));
+  const libShown = () => lib.filter(g => (!g.pack || (settings.showPacks !== false && settings.packsAdded.includes(g.id))) && (!g.epic || (settings.showEpic !== false && (g.installed ? settings.epicAdded.includes(g.id) || epicOwners(g).length : settings.showEpicOwned !== false && epicOwners(g).length))))
+    .map(g => g.epic ? { ...g, owners: epicOwners(g) } : g);
   const gamesList = () => lib.filter(g => g.steam).map(g => ({ appid: g.appid, name: g.name, folder: g.folder, icon: null }));
   const findGame = id => lib.find(g => g.id === id);
 
@@ -237,6 +252,7 @@
   const custom = [];
   const fill = (arr, items) => { arr.length = 0; arr.push(...items); };
   function loadScenario(name, o = {}) {
+    epicOn = name === 'empty' ? [] : ['ea:0000000000000001'];
     if (name === 'empty') {
       fill(accounts, []); active = null; resProfiles = [];
       fill(lib, clone(FULL.lib).map(g => ({ ...g, acct: null, tags: [], opts: '', display: { mon: null, mode: 'primary', restore: true, res: null }, audio: null, apps: [], launcher: null })));
@@ -287,6 +303,7 @@
   async function play(id, asSid, choice, dest) {
     const base = findGame(id); if (!base) return { ok: false, error: 'Game not found.' };
     if (session) return { ok: false, code: 'RUNNING', error: 'A game is already running. Stop tracking it first.' };
+    if (base.epic && !base.installed) return { ok: true, install: true };
     const list = base.scripts || [], want = choice || base.lastScript, sc = choice === 'none' ? null : list.find(s => s.id === want) || null;
     if (choice && list.length) base.lastScript = sc ? sc.id : 'none';
     const g = withSetup(base, sc);
@@ -413,8 +430,22 @@
     vaultRemove: async () => ({ ok: false, error: 'Not in the browser demo.' }),
     vaultAutoUnlock: async () => state().vault,
     libList: async () => libShown().map(clone),
-    epicFound: async () => settings.showEpic === false ? [] : lib.filter(g => g.epic).map(g => ({ id: g.id, name: g.name, label: g.epic.label, icon: g.iconArt ? g.img : EPIC_ART.icon, added: settings.epicAdded.includes(g.id) })),
+    epicFound: async () => settings.showEpic === false ? [] : lib.filter(g => g.epic && g.installed && !epicOwners(g).length).map(g => ({ id: g.id, name: g.name, label: g.epic.label, icon: g.iconArt ? g.img : EPIC_ART.icon, added: settings.epicAdded.includes(g.id) })),
     epicArt: async () => 0,
+    epicAccounts: async () => {
+      if (settings.showEpic === false) return null;
+      const all = epicAccts.map(a => ({ ...a, games: lib.filter(g => g.epic && byAcct(g, a.id)).length }));
+      return { launcher: true, changed: false, accounts: all.filter(a => epicOn.includes(a.id)), found: all.filter(a => !epicOn.includes(a.id)) };
+    },
+    epicAddAccount: async id => { if (!epicAccts.some(a => a.id === id)) return false; epicOn = [...new Set([...epicOn, id])]; return true; },
+    epicRemoveAccount: async id => {
+      const mine = lib.filter(g => g.epic && g.installed && epicOwners(g).includes(id));
+      epicOn = epicOn.filter(x => x !== id);
+      settings.epicAdded = [...new Set([...settings.epicAdded, ...mine.filter(g => !epicOwners(g).length).map(g => g.id)])];
+      settings.epicAcctSeen = [...new Set([...settings.epicAcctSeen, id])];
+      return { ...settings };
+    },
+    epicOpenLauncher: async () => { notice('Epic Games Launcher (pretend)', DEMO); return true; },
     packsFound: async () => settings.showPacks === false ? [] : lib.filter(g => g.pack).map(g => ({ id: g.id, name: g.name, label: g.pack.label, icon: g.img, added: settings.packsAdded.includes(g.id) })),
     libAddSteamGame: async (appid, name) => {
       let g = findGame('steam:' + appid);

@@ -16,11 +16,13 @@ import { syncTabInk } from './libmotion.js';
 import { flipTheme } from './themeflip.js';
 import { loadPacks, packsVals, packsOverlay, openPacks } from './libpacks.js';
 import { loadEpic, epicVals, epicOverlay, openEpic, epicLine } from './libepic.js';
+import { loadEpicAccts, epicAddOverlay, closeEpicAdd, epicClassicRows, wrongEpicAcct } from './libepicacct.js';
 import { openSpot } from './libspot.js';
 import { playWhenDone } from './libupdhist.js';
 import { firstOverlay, firstDue, startFirst } from './libfirst.js';
 import { libPad } from './libpad.js';
 import { accountsOf } from './libgrid.js';
+import { removeEpic } from './libmenu.js';
 import { scriptVals } from './libscripts.js';
 import { loadPlaces, placesCards } from './libplaces.js';
 import { firstPick, classicScriptOverlays } from './libchoose.js';
@@ -287,6 +289,7 @@ class App extends Component {
     syncTabInk(document);
     // New modpacks are offered once they're found (throttled to every 15 seconds).
     if (!this.state.locked && !this.state.ob) { loadPacks(this); loadEpic(this); }
+    if (!this.state.locked) loadEpicAccts(this);
   }
   // Library layout: a game or account page opens at the top; the four list pages keep where you left them.
   syncLibScroll() {
@@ -322,6 +325,14 @@ class App extends Component {
     return this._accts;
   }
   find(id) { return this.accts.find(x => x.id === id); }
+  // Epic accounts are kept apart from Steam's: nothing in SwapDeck can switch to them.
+  epicLook(a) { return { ...a, epic: true, name: this.state.settings.hideNames ? initials(a.name) : a.name, ini: initials(a.name), grad: GRADS[hash(a.id) % GRADS.length] }; }
+  get epicAccts() {
+    const E = this.state.epicAccts, hn = !!this.state.settings.hideNames;
+    if (this._eaSrc !== E || this._eaHn !== hn) { this._eaSrc = E; this._eaHn = hn; this._ea = (E ? E.accounts : []).map(a => this.epicLook(a)); }
+    return this._ea || [];
+  }
+  findEpic(id) { return this.epicAccts.find(x => x.id === id); }
   gameName(appid) { const g = this.state.lib.find(x => x.steam && String(x.appid) === String(appid)) || this.state.games.find(x => String(x.appid) === String(appid)); return g ? g.name : null; }
   defGameName() { const s = this.state.settings; return s.launchAfter && s.defaultGame ? (this.gameName(s.defaultGame) || 'App ' + s.defaultGame) : null; }
   launchOf(a) {
@@ -441,7 +452,8 @@ class App extends Component {
     const settings = await api.setSettings(patch);
     if (settings) this.setState({ settings });
     // Showing or hiding modpacks changes which games the Library lists.
-    if ('showPacks' in patch || 'packsAdded' in patch || 'showEpic' in patch || 'epicAdded' in patch) this.reloadLib();
+    if ('showPacks' in patch || 'packsAdded' in patch || 'showEpic' in patch || 'showEpicOwned' in patch || 'epicAdded' in patch) this.reloadLib();
+    if ('showEpic' in patch) loadEpicAccts(this, true);
   }
 
   // Settings > General shortcut recorder: the next real key pressed with Ctrl or Alt becomes the shortcut.
@@ -486,6 +498,8 @@ class App extends Component {
     if (e.key === 'Escape') {
       if (S.tm) return this.setState({ tm: S.tm.mode === 'new' ? { ...S.tm, mode: 'manage' } : null });
       if (S.packsPick) return this.setState({ packsPick: null });
+      if (S.epicPick) return this.setState({ epicPick: null });
+      if (S.epAdd) return closeEpicAdd(this);
       if (S.wnFull) return this.setState({ wnFull: null });
       if (S.lnErr) return this.setState({ lnErr: null });
       if (S.scAsk) return this.setState({ scAsk: null });
@@ -1166,20 +1180,25 @@ class App extends Component {
     this.setState({ gd: id, scEdit: null, gdTab: 'ov', lgTab: 'ov', achSid: null, achAll: false, acctMenu: false, gdKeep: [], gTagDraft: '', tagPop: null, colorFor: null, gInfo: null, gShotAcct: null, gShotMenu: false, gShot: null, gNews: null, gAchMenu: false, gAchAll: null, gFrMenu: false, gCsMenu: false, gCs2Sid: null, cs2: null });
     this.loadGameInfo(id);
     loadPlaces(this, id);
+    // An Epic game's banner is fetched the first time its page opens.
+    const g = this.gfind(id);
+    if (g && g.epic && !g.hero && api.epicArt) api.epicArt(id).then(n => { if (n) this.reloadLib(); }).catch(() => {});
     this.reloadMonitors();
     api.audioDevices().then(audioDevs => audioDevs && this.setState({ audioDevs }));
   }
 
-  async play(gid, asSid, script, dest) {
+  async play(gid, asSid, script, dest, anyway) {
     const g = this.gfind(gid), S = this.state; if (!g) return;
     // Library layout: a game with no account picked plays on an owner, as its card says ("Switches to X").
     if (!asSid && isLibLayout(this) && g.steam && !g.acct) { const own = accountsOf(g), me = this.accts.find(a => a.current); if (own.length && !(me && own.includes(me.id))) asSid = own.find(id => this.find(id)); }
     if (S.launch) { this.toast('warning', 'A game is already running', 'Stop tracking it first, or quit it.'); return; }
     if (g.steam && this.steamState === 'not-found') { this.toast('error', 'Steam not found', 'Set the Steam location in Settings to launch Steam games.', { label: 'Open settings', fn: () => this.openSettings('steam') }); return; }
+    if (g.epic && !anyway && script === undefined && wrongEpicAcct(this, g, () => this.play(gid, asSid, script, dest, true))) return;
     // A game with scripts asks which one runs first.
-    if (script === undefined && (g.scripts || []).length) return this.setState({ gd: null, acctMenu: false, hovG: null, lnErr: null, scAsk: { gid, asSid, dest, pick: firstPick(g) } });
+    if (script === undefined && g.installed && (g.scripts || []).length) return this.setState({ gd: null, acctMenu: false, hovG: null, lnErr: null, scAsk: { gid, asSid, dest, pick: firstPick(g) } });
     this.setState({ gd: null, acctMenu: false, hovG: null, lnErr: null });
     const r = await api.play(gid, asSid, script, dest);
+    if (r.install && g.epic) { this.toast('info', 'Opening the Epic Games Launcher', 'Install ' + g.name + ' there. Play shows up here when it finishes.'); return; }
     if (r.install) { this.toast('info', 'Opening Steam to install', g.name + " isn't installed. Steam's install dialog is opening."); return; }
     if (!r.ok && !r.cancelled) {
       if (this.busyToast(r)) return;
@@ -1421,14 +1440,16 @@ class App extends Component {
   showNotInst() { return this.state.settings.showNotInstalled !== false; }
   // The accounts that own a game, for a card with no account picked: "Majkl, B3" or "Majkl +2".
   ownersLabel(g) {
-    const names = (g.owners || []).map(sid => this.find(sid)).filter(Boolean).map(a => a.name);
-    if (!names.length) return 'any account';
+    const names = (g.owners || []).map(sid => g.epic ? this.findEpic(sid) : this.find(sid)).filter(Boolean).map(a => a.name);
+    if (!names.length) return g.epic ? 'plays in Epic Games' : 'any account';
     return names.length <= 2 ? names.join(', ') : names[0] + ' +' + (names.length - 1);
   }
   libraryVals() {
     const S = this.state, L = S.launch, isLib = S.view === 'lib';
     // Not-installed games show only while "Not installed" is ticked in the Tags menu (on unless turned off).
-    const games = this.showNotInst() ? S.lib : S.lib.filter(g => g.installed);
+    // Epic games can be removed from the Library here too (Settings, General shows them again).
+    const hid = new Set(S.settings.hiddenGames || []), all = S.lib.filter(g => !(g.epic && hid.has(g.id)));
+    const games = this.showNotInst() ? all : all.filter(g => g.installed);
     const q = S.lq.trim().toLowerCase(), byN = (x, y) => x.name.localeCompare(y.name);
     const vis = games.filter(g => g.name.toLowerCase().includes(q) && (S.lf === 'all' || S.lf === (g.steam ? 'steam' : g.pack ? 'mc' : g.epic ? 'epic' : 'nonsteam')) && matchTags(g, S.libTags, g.fav));
     const bySort = S.ls === 'name' ? byN : S.ls === 'recent' ? (x, y) => (y.lastPlayed - x.lastPlayed) || byN(x, y) : (x, y) => (y.hours - x.hours) || byN(x, y);
@@ -1447,7 +1468,7 @@ class App extends Component {
         hasMon: !!mon || !!this.resOf(g), monTitle: [mon ? 'Display: ' + mon.label : null, this.resOf(g) ? 'Resolution: ' + this.resOf(g).name : null].filter(Boolean).join(' · '),
         hasAcct: !!a, aIni: a && !a.avatar ? a.ini : '', aBg: a ? avBg(a) : '',
         // Outline the account that's signed in to Steam right now.
-        aRing: a && a.current && this.steamState === 'running' ? '0 0 0 1.5px var(--background),0 0 0 3px var(--accent)' : 'none', aFg: a && a.current && this.steamState === 'running' ? 'var(--accent-strong)' : 'var(--text-muted)', aTip: a ? a.name + (a.current && this.steamState === 'running' ? ' · signed in now' : '') : '', aName: a ? a.name : '', noAcct: !a, noAcctLbl: g.steam ? this.ownersLabel(g) : g.pack ? 'plays in ' + g.pack.label : g.epic ? 'plays in Epic Games' : 'no account needed',
+        aRing: a && a.current && this.steamState === 'running' ? '0 0 0 1.5px var(--background),0 0 0 3px var(--accent)' : 'none', aFg: a && a.current && this.steamState === 'running' ? 'var(--accent-strong)' : 'var(--text-muted)', aTip: a ? a.name + (a.current && this.steamState === 'running' ? ' · signed in now' : '') : '', aName: a ? a.name : '', noAcct: !a, noAcctLbl: g.steam || g.epic ? this.ownersLabel(g) : g.pack ? 'plays in ' + g.pack.label : 'no account needed',
         upd: g.steam && g.installed && !run ? updateBadge(S.libUpd[g.appid]) : null,
         notInst: !g.installed, running: run && L.running, canPlay: g.installed && !run, canInstall: !g.installed,
         fav: !!g.fav, starOp: g.fav || hov ? 1 : 0, starTitle: g.fav ? 'Remove from favourites' : 'Add to favourites', onStar: e => { e.stopPropagation(); this.toggleFav(g.id); },
@@ -1504,7 +1525,8 @@ class App extends Component {
       gTagN: g.tags.length ? g.tags.length + ' selected' : '',
       ...this.overviewVals(g),
       ...this.cs2Vals(g),
-      gCanPlay: g.installed && !(L && L.gid === g.id), gCanInstall: !g.installed,
+      gCanPlay: g.installed && !(L && L.gid === g.id), gCanInstall: !g.installed, gInstallLbl: g.epic ? 'Install via Epic' : 'Install via Steam',
+      onGEpicRemove: g.epic ? () => { this.setState({ gd: null }); removeEpic(this, g); } : null,
       gPlaySub: this.updating(g) ? 'Steam finishes the update first' : [a ? 'as ' + a.name : g.steam ? 'current account' : g.pack ? 'in ' + g.pack.label : g.epic ? 'in Epic Games' : 'no account', mon ? mon.label : 'default display', res ? res.name : null, g.launcher ? 'via ' + g.launcher.split('\\').pop().replace(/\.exe$/i, '') : null].filter(Boolean).join(' · '),
       onGPlay: () => this.play(g.id), onGdClose: () => { clearInterval(this._gTimer); this.setState({ gd: null, acctMenu: false, menu: null, colorFor: null, gShot: null, gNews: null }); },
       gSteam: g.steam, gNonSteam: !g.steam && !g.pack && !g.epic, gPack: !!g.pack, gEpic: !!g.epic,
@@ -1799,7 +1821,7 @@ class App extends Component {
       pkOn: cfg.showPacks !== false, onPkChoose: () => openPacks(this),
       pkLine: (cfg.packsAdded || []).filter(id => S.lib.some(g => g.id === id)).length + ' of ' + (S.packsFound || []).length + ' found packs are in your Library',
       epBg: cfg.showEpic !== false ? onBg : offBg, epX: cfg.showEpic !== false ? 'translateX(18px)' : 'translateX(0px)', onEp: () => this.setCfg({ showEpic: cfg.showEpic === false }),
-      epOn: cfg.showEpic !== false, onEpChoose: () => openEpic(this), epLine: epicLine(this).replace(/\.$/, ''),
+      epOn: cfg.showEpic !== false, onEpChoose: () => openEpic(this), epLine: epicLine(this).replace(/\.$/, ''), epAccts: epicClassicRows(this),
       cfgOpts: cfg.steamArgs || '', onOpts: e => { const v = e.target.value; this.setState(s => ({ settings: { ...s.settings, steamArgs: v } })); clearTimeout(this._argT); this._argT = setTimeout(() => api.setSettings({ steamArgs: v }), 400); },
       pathText: nf ? 'Not found — browse to steam.exe' : S.steam.exe || '', pathFg: nf ? 'var(--bad-fg)' : 'var(--text-soft)', pathBd: nf ? 'rgba(248,113,113,.4)' : 'rgba(var(--fg-rgb),.1)',
       addOpen: S.addOpen, onAddCancel: () => this.cancelAdd(),
@@ -1822,7 +1844,7 @@ class App extends Component {
     );
     return {
       ...b, ...this.tileVals(), ...dw, ...this.linkVals(), ...(isLibLayout(this) ? {} : this.libraryVals()), ...gv, ...lv, ...this.addGameVals(),
-      ...this.settingsVals(), ...this.themeVals(), ...dv, ...libShellVals(this, gv, dw), ...layoutVals(this), obView: firstOverlay(this), packsView: html`${packsOverlay(packsVals(this))}${epicOverlay(epicVals(this))}${classicScriptOverlays(this)}`,
+      ...this.settingsVals(), ...this.themeVals(), ...dv, ...libShellVals(this, gv, dw), ...layoutVals(this), obView: firstOverlay(this), packsView: html`${packsOverlay(packsVals(this))}${epicOverlay(epicVals(this))}${epicAddOverlay(this)}${classicScriptOverlays(this)}`,
       tbText: lv.tbText || b.tbText, tbDot: lv.tbDot || b.tbDot,
       isLib, isAcc: !isLib, showClose: b.showClose && !S.launch,
       showToolbar: b.showToolbar && !isLib, showGallery: b.showGallery && !isLib && !this.gallery, showPanels: b.showGallery && !isLib && this.gallery,

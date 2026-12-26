@@ -15,6 +15,7 @@ const hash = s => crypto.createHash('sha1').update(s).digest('hex').slice(0, 16)
 // Ids from the manifests end up in a link: letters, digits, dot, dash and underscore only.
 const SAFE = /^[A-Za-z0-9._-]{1,128}$/;
 const isSafe = s => typeof s === 'string' && SAFE.test(s);
+const idOf = appName => 'epic:' + hash(appName);
 
 const manifestsDir = () => path.join(process.env.ProgramData || 'C:\\ProgramData', 'Epic', 'EpicGamesLauncher', 'Data', 'Manifests');
 
@@ -149,7 +150,7 @@ function scan(enabled = true) {
       if (i < 0) list.push(g); else if (!exists(list[i].exe) && exists(g.exe)) list[i] = g;
     }
   }
-  cache = list.map(g => ({ ...g, id: 'epic:' + hash(g.appName), label: LABEL }));
+  cache = list.map(g => ({ ...g, id: idOf(g.appName), label: LABEL }));
   cacheAt = Date.now();
   return cache;
 }
@@ -172,4 +173,4 @@ async function launch(g) {
   catch { throw new Error("Windows couldn't open the Epic Games Launcher. Is it still installed?"); }
 }
 
-module.exports = { scan, byKey, keyOf, launch, launchUrl, fromManifest, LABEL };
+module.exports = { scan, byKey, keyOf, idOf, isSafe, newDataDir, launch, launchUrl, fromManifest, LABEL };

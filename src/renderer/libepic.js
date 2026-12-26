@@ -1,6 +1,7 @@
 // Epic Games Launcher games: SwapDeck finds the installed ones but only adds the ones you pick, like modpacks.
 // New games are offered under the bell (Library layout) or in a toast (Classic); "Choose games" in
-// Settings > General adds or removes them any time. Store covers are fetched after games are added.
+// Settings adds or removes them any time. Games an added Epic account owns come in by themselves (libepicacct.js).
+// Store covers are fetched after games are added.
 import { html } from './vendor/htm-preact.js';
 import { icon } from './libicons.js';
 
@@ -21,8 +22,11 @@ export function loadEpic(app, force) {
 
 // Store covers for added games that don't have them yet; the Library reloads when new ones arrive.
 function fetchCovers(app) {
-  if (!window.api.epicArt || !(app.state.settings.epicAdded || []).length) return;
-  window.api.epicArt().then(n => { if (n > 0) app.reloadLib(); }).catch(() => {});
+  if (app._epicArtOn || !window.api.epicArt || !app.state.lib.some(g => g.epic)) return;
+  app._epicArtOn = true;
+  // Main answers after a round of covers; ask again until there's nothing left to fetch.
+  const round = () => window.api.epicArt().then(n => n > 0 ? app.reloadLib().then(round) : null);
+  round().catch(() => {}).then(() => { app._epicArtOn = false; });
 }
 
 // Found, not added, and never offered before.
@@ -42,8 +46,9 @@ export function epicNote(app) {
 
 // Classic has no bell: offer new games once in a toast.
 function offerInClassic(app, list) {
-  if (app.state.settings.layout === 'library') return;
-  const fresh = newEpic({ state: { ...app.state, epicFound: list } });
+  if (app.state.ob) return; // not during the first-start screens
+  // Switched to the Library layout meanwhile: nothing to offer here, and an open message goes away.
+  const fresh = app.state.settings.layout === 'library' ? [] : newEpic({ state: { ...app.state, epicFound: list } });
   const key = fresh.map(g => g.id).sort().join(',');
   if (!fresh.length && app._epicToastId) { app.dismiss(app._epicToastId); app._epicToastId = null; app._epicToast = null; }
   if (!fresh.length || app._epicToast === key) return;
@@ -60,7 +65,9 @@ export const openEpic = app => {
 };
 
 export const epicLine = app => {
-  const n = (app.state.settings.epicAdded || []).filter(id => app.state.lib.some(g => g.id === id)).length, f = (app.state.epicFound || []).length;
+  // Games an added Epic account owns aren't in this list: they're in the Library already.
+  const found = app.state.epicFound || [], f = found.length, n = found.filter(g => (app.state.settings.epicAdded || []).includes(g.id)).length;
+  if (!f && app.epicAccts.length) return 'Every installed game belongs to an account you added.';
   return n + ' of ' + f + ' found ' + (f === 1 ? 'game is' : 'games are') + ' in your Library.';
 };
 
@@ -72,7 +79,7 @@ export function epicVals(app) {
   const close = () => app.setState({ epicPick: null });
   return {
     rows: found.map(g => ({ ...g, added: addedNow.includes(g.id), on: isOn(g.id), isNew: !addedNow.includes(g.id) && !seen.includes(g.id), toggle: () => app.setState(s => ({ epicPick: { ...s.epicPick, [g.id]: !isOn(g.id) } })) })),
-    none: !found.length, nOn, close,
+    none: !found.length, owned: app.epicAccts.length > 0, nOn, close,
     all: () => app.setState({ epicPick: Object.fromEntries(found.map(g => [g.id, nOn < found.length])) }),
     allLabel: nOn < found.length ? 'Select all' : 'Select none',
     save: async () => {
@@ -94,7 +101,7 @@ export function epicOverlay(P) {
   if (!P) return null;
   return html`<div class="tm-ov pk-rev" onClick=${e => { if (e.target === e.currentTarget) P.close(); }}><div class="tm" role="dialog" aria-modal="true" aria-label="Epic games">
 <div class="tm-h"><h3>Epic games</h3><p>Games the Epic Games Launcher installed on this PC. Ticked ones are in your Library.</p></div>
-<div class="tm-b">${P.none ? html`<div class="tm-mut">No Epic games found. Install one in the Epic Games Launcher and it shows up here.</div>`
+<div class="tm-b">${P.none ? html`<div class="tm-mut">${P.owned ? 'Every installed Epic game belongs to an account you added, so it\'s in your Library already.' : 'No Epic games found. Install one in the Epic Games Launcher and it shows up here.'}</div>`
   : html`<div class="pk-list">${P.rows.map(r => html`<label class=${'pk-row' + (r.on ? ' on' : '')}><input type="checkbox" checked=${r.on} onChange=${r.toggle} />
 <span class="pk-av" style=${r.icon ? 'background-image:url("' + r.icon + '")' : ''}>${r.icon ? null : icon('rocket', 18)}</span>
 <span class="pk-m"><b>${r.name}</b><span>${r.label}${r.added ? ' · in your Library' : ''}</span></span>${r.isNew ? html`<em>NEW</em>` : null}<span class="pk-chk">${r.on ? icon('check', 13) : null}</span></label>`)}</div>`}</div>

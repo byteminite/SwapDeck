@@ -90,7 +90,8 @@ Built for people who keep separate FPS, sim racing and horror accounts. Your Min
 </ul>
 <h3>🚀 Epic games</h3>
 <ul>
-<li>SwapDeck <b>finds the games</b> the <b>Epic Games Launcher</b> installed, and you pick which ones join your Library</li>
+<li>Add your <b>Epic accounts</b> and see <b>every game they own</b>, installed or not, next to your Steam games</li>
+<li>You sign in with Epic's <b>own launcher</b>, never in SwapDeck. No account? It still finds the games the launcher installed</li>
 <li><b>Store covers</b> and banners from the Epic Store, or the game's icon when there's none</li>
 <li><b>Play</b> starts them through the Epic Games Launcher with their own setup, and SwapDeck puts everything back when they close</li>
 </ul>
@@ -231,7 +232,8 @@ A short first start finds Steam, lists your accounts and lets you pick an accent
 | A game's setup | Its page → Setup |
 | Search | `Ctrl + K` |
 | Add Minecraft modpacks | The bell's *Review*, or Settings → General → *Choose packs* |
-| Add Epic games | The bell's *Review*, or Settings → General → *Choose games* |
+| Add an Epic account | Your avatar → *Add account* → *Epic Games* |
+| Add installed Epic games without an account | The bell's *Review*, or Settings → Epic Games → *Choose games* |
 | Light or dark | The sun / moon in the rail |
 | Tray panel from anywhere | `Ctrl + Alt + S` (turn it on in Settings → General) |
 | Controller | `A` select · `B` back · `X` options · `Y` play · `LB`/`RB` pages · `☰` search |
@@ -256,8 +258,10 @@ A short first start finds Steam, lists your accounts and lets you pick an accent
   runs, SwapDeck looks at the Java programs running on your PC. Nothing is sent anywhere.
 - A pack's worlds and servers are read from its own folder: the worlds, the Multiplayer list, and the lines in Minecraft's logs where
   it joins a server (for when you played on it). Nothing else in the logs is read, and nothing is sent anywhere.
-- Epic games are read from the Epic Games Launcher's own list of installed games on your PC. Their covers come from Epic's public
-  store pages (no sign-in): only the game's name is used to find its page. SwapDeck never signs in to Epic or touches your Epic account.
+- Epic games and accounts are read from the Epic Games Launcher's own files on your PC: the games it installed, the list of games each
+  account owns, and the name of the account that's signed in. SwapDeck saves only the names and lists of accounts you add. It never signs in
+  to Epic, never sees your password or sign-in, and never changes anything on your Epic account.
+- Covers of Epic games come from Epic's public servers with no sign-in. Only the picture's link or the game's name is used.
 - SwapDeck checks GitHub for a new version every 30 minutes and when you open it. Each check downloads one small file; nothing about you is sent.
 - *Close the game too* (when you press Stop) asks the game's windows on your PC to close, like Alt+F4. It never forces a game closed.
 - Scripts you add to a game run on your PC only, hidden, in their own folder, when you play with them or press *Test*. SwapDeck never closes them.

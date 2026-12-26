@@ -7,6 +7,7 @@ import { openGameMenu } from './libmenu.js';
 import { libSwitch } from './libacctvals.js';
 import { updatingGames } from './libupd.js';
 import { accountsOf } from './libgrid.js';
+import { openAddAcct, openEpicAcct } from './libepicacct.js';
 
 const CATS = [['all', 'Everything', 'layers'], ['games', 'Games', 'gamepad'], ['accts', 'Accounts', 'users'], ['acts', 'Actions', 'rocket']];
 const avBg = a => a.avatar ? 'url("' + a.avatar + '") center/cover no-repeat,#111' : a.grad;
@@ -25,7 +26,7 @@ function actionList(app) {
   const unlinked = app.accts.filter(a => !a.linked).length, upd = updatingGames(app).length;
   return [
     { id: 'settings', label: 'Open settings', ic: 'settings', keywords: 'settings appearance layout theme', run: close(() => app.openSettings()) },
-    { id: 'add', label: 'Add an account', ic: 'userplus', keywords: 'add account new login sign in', run: close(() => app.addAcc()) },
+    { id: 'add', label: 'Add an account', ic: 'userplus', keywords: 'add account new login sign in', run: close(() => openAddAcct(app)) },
     unlinked ? { id: 'connect', label: 'Connect all accounts', ic: 'link', keywords: 'connect stats link all', run: close(() => app.connectAll()) } : null,
     { id: 'upd', label: upd ? 'Show updates (' + upd + ')' : 'Show updates', ic: 'refresh', keywords: 'updates downloads', run: page('upd') },
     { id: 'ni', label: 'Show not installed games', ic: 'download', keywords: 'not installed uninstalled', run: () => { if (!app.showNotInst()) app.setCfg({ showNotInstalled: true }); page('games', { lsSub: 'ni' })(); } },
@@ -40,7 +41,7 @@ export function libSpotVals(app) {
   const me = app.accts.find(a => a.current), L = S.launch, q = S.spQ || '', cat = S.spCat || 'all';
   const all = libList(app), games = app.showNotInst() ? all : all.filter(g => g.installed);
   const acts = actionList(app), tags = app.tagOrder().filter(t => games.some(g => (g.tags || []).includes(t)));
-  const r = searchAll({ q, cat, tags, actions: acts, accounts: app.accts.map(a => ({ id: a.id, name: a.name })),
+  const r = searchAll({ q, cat, tags, actions: acts, accounts: [...app.accts, ...app.epicAccts].map(a => ({ id: a.id, name: a.name })),
     games: games.map(g => ({ id: g.id, name: g.name, tags: g.tags, owners: accountsOf(g), acct: g.acct, installed: g.installed, lastPlayed: g.lastPlayed })) });
   const remember = t => app.setCfg({ spRecent: [t, ...(S.settings.spRecent || []).filter(x => x.toLowerCase() !== t.toLowerCase())].slice(0, 4) });
   const close = () => app.setState({ lsSpot: false });
@@ -50,7 +51,8 @@ export function libSpotVals(app) {
       playLabel: c.flag && c.flag.cls === 'run' ? 'Running' : c.playLabel, playIc: c.playIc,
       menu: e => { close(); openGameMenu(app, g.id, e); },
       run: () => { remember(g.name); close(); app.openGame(g.id); }, play: () => { remember(g.name); close(); app.play(g.id); } }; };
-  const acct = id => { const a = app.find(id);
+  const acct = id => { const a = app.find(id), e = !a && app.findEpic(id);
+    if (e) return { name: e.name, ini: e.ini, bg: e.grad, epic: true, line: 'Epic Games account', run: () => { remember(e.name); close(); openEpicAcct(app, e.id); } };
     return { name: a.name, ini: a.avatar ? '' : a.ini, bg: avBg(a), cur: a.current, line: a.current ? 'Signed in now' : (a.linked ? 'Saved account' : 'Not connected for stats'),
       run: () => { remember(a.name); close(); a.current ? app.openDetails(a.id) : libSwitch(app, a.id); } }; };
   const act = id => { const x = acts.find(a => a.id === id); return { ...x, play: x.run }; };
@@ -86,7 +88,7 @@ export function spotOverlay(P) {
   const covers = P.covers.length ? html`<div class="sp-sec">Recently played</div><div class="sp-covers">${P.covers.map(c => html`<button class=${'sp-cv' + (c.sel ? ' sel' : '')} tabindex="-1" onClick=${c.pick}><i style=${'background:' + c.cap}></i><span>${c.name}</span></button>`)}</div>` : null;
   const row = (x, lead, name, line, h) => html`<button class=${'sp-it' + (x.sel ? ' sel' : '')} tabindex="-1" onClick=${x.pick} onContextMenu=${x.menu}>${lead}<span class="sp-m"><b>${name}</b>${line ? html`<span>${line}</span>` : null}</span>${x.why ? html`<span class="sp-why">${x.why}</span>` : null}${hint(h)}</button>`;
   const games = P.gameRows.length ? html`<div class="sp-sec">${P.gamesHead}</div>${P.gameRows.map(g => row(g, html`<span class="sp-cap" style=${'background:' + g.cap}></span>`, hl(g.name, q), g.line, 'Open'))}` : null;
-  const accts = P.acctRows.length ? html`<div class="sp-sec">Accounts</div>${P.acctRows.map(a => row(a, html`<span class="sp-av" style=${'background:' + a.bg}>${a.ini}</span>`, html`${a.cur ? '' : 'Switch to '}${hl(a.name, q)}`, a.line, a.cur ? 'Details' : 'Switch'))}` : null;
+  const accts = P.acctRows.length ? html`<div class="sp-sec">Accounts</div>${P.acctRows.map(a => row(a, html`<span class="sp-av" style=${'background:' + a.bg}>${a.ini}</span>`, html`${a.cur || a.epic ? '' : 'Switch to '}${hl(a.name, q)}`, a.line, a.cur || a.epic ? 'Details' : 'Switch'))}` : null;
   const acts = P.actRows.length ? html`<div class="sp-sec">Actions</div>${P.actRows.map(x => row(x, html`<span class="sp-ic">${icon(x.ic, 15)}</span>`, hl(x.label, q), '', 'Run'))}` : null;
   const tags = P.tags.length ? html`<div class="sp-sec">Tags</div><div class="sp-tags">${P.tags.map(t => html`<button class="sp-tag" tabindex="-1" onClick=${t.pick}><i style=${'background:' + t.dot}></i>${t.label}</button>`)}</div>` : null;
   const empty = (ic, title, text, label, fn) => html`<div class="sp-empty"><span class="sp-ic">${icon(ic, 16)}</span><span class="sp-m"><b>${title}</b><span>${text}</span></span><button class="ap-sm" onClick=${fn}>${label}</button></div>`;

@@ -19,7 +19,7 @@ function filtersOf(S) { return { sub: S.lsSub || 'all', tag: S.lsTag || null, ac
 
 // Which account Play would use, and what the cover says about it.
 function playInfo(app, g, me, run) {
-  if (!g.installed) return [g.epic ? 'Install it again in Epic' : 'Installs through Steam', false, null];
+  if (!g.installed) return [g.epic ? 'Installs through Epic' : 'Installs through Steam', false, null];
   if (run) return ['Running now', false, null];
   if (!g.steam) return [g.pack ? 'Plays in ' + g.pack.label : g.epic ? 'Plays in Epic Games' : 'No Steam account needed', false, null];
   if (!app.accts.length) return ['No account yet', false, null];
@@ -30,14 +30,14 @@ function playInfo(app, g, me, run) {
 
 export function card(app, g, me, L) {
   const S = app.state, run = !!(L && L.gid === g.id && L.running), [hint, hintSw] = playInfo(app, g, me, run);
-  const owners = accountsOf(g).map(id => app.find(id)).filter(Boolean), dotA = g.acct ? app.find(g.acct) : owners[0];
+  const owners = accountsOf(g).map(id => g.epic ? app.findEpic(id) : app.find(id)).filter(Boolean), dotA = g.acct ? app.find(g.acct) : owners[0];
   const upd = g.steam && g.installed && !run ? updateBadge(S.libUpd[g.appid]) : null;
-  const flag = run ? { label: 'Running', cls: 'run' } : upd ? { label: upd.label, cls: upd.busy ? 'upd' : 'warn' } : !g.installed ? { label: 'Not installed', cls: '' } : !g.steam ? { label: g.pack ? g.pack.label : g.epic ? 'Epic' : 'Non-Steam', cls: '' } : null;
+  const flag = run ? { label: 'Running', cls: 'run' } : upd ? { label: upd.label, cls: upd.busy ? 'upd' : 'warn' } : !g.installed ? { label: g.epic ? 'Epic · Not installed' : 'Not installed', cls: '' } : !g.steam ? { label: g.pack ? g.pack.label : g.epic ? 'Epic' : 'Non-Steam', cls: '' } : null;
   const stop = f => e => { e.stopPropagation(); f(); };
   return {
     id: g.id, name: g.name, bg: (g.pack || g.iconArt) && g.img ? app.gradOf(g) : app.cardBg(g), packIcon: (g.pack || g.iconArt) && g.img ? g.img : null, ni: !g.installed, fallback: !app.coverOf(g), flag, fav: !!g.fav, hint, hintSw,
     dot: dotA ? avBg(dotA) : 'rgba(var(--fg-rgb),.14)',
-    who: !g.steam ? (g.pack ? 'Plays in ' + g.pack.label : g.epic ? 'Plays in Epic Games' : 'No account needed') : !app.accts.length ? 'No account yet' : g.acct && dotA ? dotA.name : owners.length ? owners.map(a => a.name).join(', ') : 'Any account',
+    who: !g.steam ? (g.pack ? 'Plays in ' + g.pack.label : g.epic ? (owners.length ? owners.map(a => a.name).join(', ') : 'Plays in Epic Games') : 'No account needed') : !app.accts.length ? 'No account yet' : g.acct && dotA ? dotA.name : owners.length ? owners.map(a => a.name).join(', ') : 'Any account',
     playLabel: g.installed ? 'Play' : 'Install', playIc: g.installed ? 'play' : 'download',
     onOpen: () => app.openGame(g.id), onInfo: stop(() => app.openGame(g.id)), onPlay: stop(() => app.play(g.id)), onFav: stop(() => app.toggleFav(g.id)),
     onKey: e => { if (e.key === 'Enter' && e.target === e.currentTarget) { e.preventDefault(); e.ctrlKey ? app.play(g.id) : app.openGame(g.id); } },
@@ -61,12 +61,16 @@ export function libGamesVals(app) {
   const searched = q ? games.filter(g => g.name.toLowerCase().includes(q)) : games;
   const shown = sortGames(applyFilters(searched, f), S.lsSort || 'recent', L && L.running ? L.gid : null);
   const subN = subCounts(searched, f), tags = app.tagOrder().filter(t => games.some(g => (g.tags || []).includes(t)));
-  const tagN = tagCounts(searched, f, tags), ids = app.accts.map(a => a.id), accN = acctCounts(searched, f, ids), srcN = srcCounts(searched, f);
+  const tagN = tagCounts(searched, f, tags), ids = [...app.accts, ...app.epicAccts].map(a => a.id), accN = acctCounts(searched, f, ids), srcN = srcCounts(searched, f);
   const tagDd = dd(app, 'tag', f.tag || 'Tag', !!f.tag, [{ label: 'All tags', ic: 'tags', n: tagN.all, on: !f.tag, pick: pick({ lsTag: null }) }, { sep: true },
     ...tags.map(t => ({ label: t, dot: 'rgb(' + app.tagRgb(t) + ')', n: tagN[t], on: f.tag === t, pick: pick({ lsTag: t }) })), { sep: true }, { label: 'Manage tags', ic: 'settings', pick: () => openTags(app) }], { lsTag: null });
-  const accA = f.acct && app.find(f.acct);
-  const acctDd = dd(app, 'acct', accA ? accA.name : 'Account', !!accA, [{ label: 'Any account', ic: 'users', n: accN.all, on: !f.acct, pick: pick({ lsAcct: null }) }, { sep: true }, { head: 'PLAYS AS OR OWNED BY' },
-    ...app.accts.map(a => ({ label: a.name, av: avBg(a), n: accN[a.id], on: f.acct === a.id, pick: pick({ lsAcct: a.id }) }))], { lsAcct: null });
+  const accA = f.acct && (app.find(f.acct) || app.findEpic(f.acct));
+  const accOpts = list => list.map(a => ({ label: a.name, av: avBg(a), n: accN[a.id], on: f.acct === a.id, pick: pick({ lsAcct: a.id }) }));
+  // Two groups once an Epic account is added; the one that fits the Source filter comes first.
+  const groups = [{ head: app.epicAccts.length ? 'STEAM: PLAYS AS OR OWNED BY' : 'PLAYS AS OR OWNED BY', list: app.accts }, ...(app.epicAccts.length ? [{ head: 'EPIC GAMES: OWNED BY', list: app.epicAccts }] : [])];
+  if (f.src === 'epic') groups.reverse();
+  const acctDd = dd(app, 'acct', accA ? accA.name : 'Account', !!accA, [{ label: 'Any account', ic: 'users', n: accN.all, on: !f.acct, pick: pick({ lsAcct: null }) },
+    ...groups.flatMap(x => [{ sep: true }, { head: x.head }, ...accOpts(x.list)])], { lsAcct: null });
   const srcDd = dd(app, 'src', f.src === 'all' ? 'Source' : SOURCES.find(s => s[0] === f.src)[1], f.src !== 'all',
     SOURCES.map(([k, l]) => ({ label: l, ic: SRC_IC[k], n: srcN[k], on: f.src === k, pick: pick({ lsSrc: k }) })), { lsSrc: 'all' });
   const sortK = S.lsSort || 'recent';

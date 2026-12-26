@@ -22,7 +22,7 @@ export function securitySec(app, b) {
     row('Auto-unlock', 'Skip the lock screen on this PC. Your Windows sign-in unlocks it.', tg(!!v.autoUnlock, b.onMpAuto, 'Auto-unlock'), on && !b.mpIsForm ? 'sub' : 'sub off'),
     row('Lock now', 'Locks SwapDeck until you type the master password.', btn('Lock', () => app.lockNow(), { ic: 'lock' }), on && !b.mpIsForm ? 'sub' : 'sub off'),
     row('Hide account names', 'Shows initials instead of names everywhere, for streaming or screen sharing.', tg(!!cfg.hideNames, () => app.setCfg({ hideNames: !cfg.hideNames }), 'Hide account names'), '', 'hide account names streaming privacy initials'),
-    row('Privacy', "Connected accounts store only Steam's sign-in token, encrypted on this PC. Passwords are saved only if you choose to. Tags, notes and stats stay on this PC.", null),
+    row('Privacy', "Connected accounts store only Steam's sign-in token, encrypted on this PC. Passwords are saved only if you choose to. Epic accounts store only a name and a game list, never a sign-in. Tags, notes and stats stay on this PC.", null),
   ] };
 }
 
@@ -46,5 +46,5 @@ export function aboutSec(app, b) {
   ] };
 }
 
-export const SET_NAV = [['general', 'General', 'settings'], ['steam', 'Steam', 'gamepad'], ['displays', 'Displays', 'monitor'], ['appearance', 'Appearance', 'layers'], ['security', 'Security', 'lock'], ['updates', 'Updates', 'refresh'], ['about', 'About', 'info']];
+export const SET_NAV = [['general', 'General', 'settings'], ['steam', 'Steam', 'gamepad'], ['epic', 'Epic Games', 'rocket'], ['displays', 'Displays', 'monitor'], ['appearance', 'Appearance', 'layers'], ['security', 'Security', 'lock'], ['updates', 'Updates', 'refresh'], ['about', 'About', 'info']];
 export const navIcon = ic => icon(ic, 17);

@@ -37,6 +37,8 @@ const DEFAULTS = {
     showEpic: true,          // look for games installed with the Epic Games Launcher
     epicAdded: [],           // Epic games the user added to the Library
     epicSeen: [],            // Epic games already offered, so only new ones are offered again
+    showEpicOwned: true,     // list games the added Epic accounts own but that aren't installed
+    epicAcctSeen: [],        // Epic accounts already offered or removed, so they aren't offered again
     darkBase: 'dark',        // the dark base the light / dark switch goes back to
     obDone: false,           // first-start screens finished or skipped
     layout: 'classic',       // classic (Accounts + Library pages) | library (rail, cover grid, full pages)
@@ -100,9 +102,18 @@ function load() {
     monPos: data.monPos || {},
     playLog: data.playLog || {},
     sessions: data.sessions || [],       // recent sessions [{ sid, gid, start, ms }], newest first
+    epicAccts: cleanEpicAccts(data.epicAccts), // Epic accounts the user added: key -> { name, addedAt, listAt, games }
     cs2: data.cs2 || {},                 // account sid -> { autoexec }         // account sid -> game id -> { ms, n, last }: sessions launched through SwapDeck           // device name -> last normal-time { x, y, w, h, hz }
   };
   try { tokens = JSON.parse(fs.readFileSync(tokenFile, 'utf8')); } catch { tokens = {}; }
+}
+
+// Only entries with the right shape, so a damaged file can't break the Library.
+function cleanEpicAccts(v) {
+  const ok = ([k, a]) => /^ea:[0-9a-f]{16}$/.test(k) && a && typeof a === 'object' && Array.isArray(a.games);
+  const game = g => g && ['id', 'name', 'ns', 'itemId', 'app'].every(k => typeof g[k] === 'string') && /^epic:[0-9a-f]{16}$/.test(g.id);
+  return Object.fromEntries(Object.entries(v && typeof v === 'object' ? v : {}).filter(ok)
+    .map(([k, a]) => [k, { name: typeof a.name === 'string' ? a.name : null, addedAt: a.addedAt || 0, listAt: a.listAt || 0, games: a.games.filter(game) }]));
 }
 
 let saveTimer = null, pendingSince = 0;
@@ -177,6 +188,9 @@ function addPlay(sid, gid, ms, setup) {
   save();
 }
 const sessions = () => data.sessions;
+// Epic accounts are left out of backups: the list belongs to this PC's Epic Games Launcher and is read again there.
+const epicAccts = () => data.epicAccts;
+function setEpicAccts(v) { data.epicAccts = v; save(); }
 const cs2Cfg = sid => data.cs2[sid] || {};
 function setCs2Cfg(sid, patch) { data.cs2[sid] = { ...cs2Cfg(sid), ...patch }; save(); return data.cs2[sid]; }
 
@@ -189,7 +203,7 @@ function exportData() {
 }
 function importData(b) {
   if (!b || b.app !== 'SwapDeck' || b.kind !== 'settings-backup') throw new Error("That file isn't a SwapDeck backup.");
-  const keepExe = data.settings.steamExe; // the Steam path belongs to this PC
+  const keepExe = data.settings.steamExe, keepSeen = data.settings.epicAcctSeen; // the Steam path and Epic accounts belong to this PC
   const isObj = v => !!v && typeof v === 'object' && !Array.isArray(v);
   const ARRAYS = ['customGames', 'resProfiles', 'sessions'];
   // Only take parts with the right shape, so a damaged or hand-edited file can't break SwapDeck.
@@ -213,6 +227,7 @@ function importData(b) {
   data.customGames = data.customGames.filter(c => c && typeof c.exe === 'string' && typeof c.name === 'string');
   for (const g of Object.values(data.games)) if (isObj(g)) { g.tags = cleanTags(g.tags); g.fav = !!g.fav; g.note = typeof g.note === 'string' ? g.note.slice(0, 1000) : ''; }
   data.settings.steamExe = keepExe;
+  data.settings.epicAcctSeen = keepSeen;
   flush();
 }
 const monPos = () => data.monPos;
@@ -312,6 +327,6 @@ module.exports = {
   setToken, getToken, getMachineToken, isLinked, removeToken,
   setCredentials, getCredentials, hasCredentials, removeCredentials,
   reencryptAround, vault,
-  retag, gameCfg, setGameCfg, allGameCfgs, customGames, setCustomGames, displaySaved, setDisplaySaved, monPos, setMonPos, resProfiles, setResProfiles, playLog, addPlay, sessions, cs2Cfg, setCs2Cfg, exportData, importData,
+  retag, gameCfg, setGameCfg, allGameCfgs, customGames, setCustomGames, displaySaved, setDisplaySaved, monPos, setMonPos, resProfiles, setResProfiles, playLog, addPlay, sessions, epicAccts, setEpicAccts, cs2Cfg, setCs2Cfg, exportData, importData,
   existedBefore: () => existed, // false on a fresh install
 };

@@ -3,6 +3,7 @@ import { html } from './vendor/htm-preact.js';
 import { icon } from './libicons.js';
 import { filterSecs, renderSec } from './libsetui.js';
 import { generalSec, steamSec, appearanceSec } from './libsetsecs.js';
+import { epicSec } from './libepicacct.js';
 import { displaysSec } from './libsetdisp.js';
 import { securitySec, updatesSec, aboutSec, SET_NAV } from './libsetsecs2.js';
 
@@ -35,7 +36,7 @@ function attach(app, el) {
 
 export function settingsPage(app, b) {
   const S = app.state, q = S.stQ || '';
-  const secs = filterSecs([generalSec(app, b), steamSec(app, b), displaysSec(app, b), appearanceSec(app, b), securitySec(app, b), updatesSec(app, b), aboutSec(app, b)], q);
+  const secs = filterSecs([generalSec(app, b), steamSec(app, b), epicSec(app), displaysSec(app, b), appearanceSec(app, b), securitySec(app, b), updatesSec(app, b), aboutSec(app, b)], q);
   const nav = html`<nav class="st-nav" aria-label="Settings sections"><h2>Settings</h2><div class="st-navsub">Esc to go back</div>
 <label class="st-find">${icon('search', 15)}<input value=${q} placeholder="Find a setting" aria-label="Find a setting" onInput=${e => app.setState({ stQ: e.target.value })} />${q ? html`<button aria-label="Clear" onClick=${() => app.setState({ stQ: '' })}>${icon('x', 13)}</button>` : null}</label>
 ${SET_NAV.filter(([k]) => secs.some(s => s.k === k)).map(([k, label, ic]) => html`<button class=${'st-nb' + ((S.setSec || 'general') === k ? ' on' : '')} aria-current=${(S.setSec || 'general') === k ? 'true' : null} onClick=${() => { app.setState({ setSec: k }); goTo(k); }}>${icon(ic, 17)}${label}</button>`)}</nav>`;

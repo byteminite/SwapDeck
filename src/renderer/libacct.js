@@ -11,7 +11,7 @@ ${r.cur ? html`<span class="am-cb">CURRENT</span>` : null}${r.linked ? null : ht
 <button class="am-ib" aria-label=${'Details for ' + r.name} title="Details" onClick=${r.onInfo}>${icon('info', 14)}</button></div>`;
   return html`<div class="lg-catch" onClick=${M.close}></div><div class="am" role="dialog" aria-label="Accounts">
 <div class="am-h"><b>Accounts</b><span>${M.count}${M.hiddenN ? html` · ${M.hiddenN} hidden <button class="am-show" onClick=${M.onShowHidden}>Show</button>` : null}</span></div>
-<div class="am-list">${M.rows.length ? M.rows.map(row) : html`<div class="am-none">No accounts yet. Add one to switch with a click.</div>`}</div>
+<div class="am-list">${M.epic.length ? html`<div class="am-g">STEAM</div>` : null}${M.rows.length ? M.rows.map(row) : html`<div class="am-none">No accounts yet. Add one to switch with a click.</div>`}${M.epic.length ? html`<div class="am-g">EPIC GAMES</div>${M.epic}` : null}</div>
 <div class="am-f">${M.unlinkedN ? html`<button class="c" onClick=${M.onConnectAll}>${icon('link', 14)}Connect all (${M.unlinkedN})</button>` : M.rows.length ? html`<span class="am-done">${icon('check', 14)}All connected</span>` : null}
 <button disabled=${M.adding} onClick=${M.onAdd}>${icon('userplus', 14)}${M.adding ? 'Waiting for Steam' : 'Add account'}</button></div></div>`;
 }

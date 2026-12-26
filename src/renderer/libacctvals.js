@@ -1,5 +1,7 @@
 // Props for the Library layout's account menu (top-right avatar) and account page. The page reuses the 1.4.0
 // profile data (App.drawerVals), so every action (switch, connect, refresh, note, forget) behaves as before.
+import { epicMenuRows, openAddAcct } from './libepicacct.js';
+
 const ST = { ingame: '#4ade80', online: '#38bdf8', away: '#fbbf24' };
 const stText = p => !p ? 'Status unknown' : p.st === 'ingame' ? 'In-Game: ' + p.game : p.st === 'online' ? 'Online' : p.st === 'away' ? 'Away' : 'Offline';
 const avBg = a => a.avatar ? 'url("' + a.avatar + '") center/cover no-repeat,#111' : a.grad;
@@ -17,7 +19,7 @@ export function acctMenuVals(app) {
   const S = app.state, close = () => app.setState({ lsMenu: false });
   const unlinked = app.accts.filter(a => !a.linked);
   return {
-    count: app.accts.length + ' saved', close, adding: !!S.addOpen,
+    count: app.accts.length + app.epicAccts.length + ' saved', epic: epicMenuRows(app), close, adding: !!S.addOpen,
     rows: app.accts.map(a => ({ name: a.name, ini: a.avatar ? '' : a.ini, bg: avBg(a), dot: (a.pub && ST[a.pub.st]) || 'var(--text-subtle)', cur: a.current,
       sub: stText(a.pub) + (a.linked ? '' : ' · not connected'), linked: a.linked,
       onSwitch: () => a.current ? close() : libSwitch(app, a.id),
@@ -27,7 +29,7 @@ export function acctMenuVals(app) {
     hiddenN: (S.settings.hiddenAccts || []).filter(sid => S.accounts.some(a => a.sid === sid && !app.find(sid))).length,
     onShowHidden: () => app.setCfg({ hiddenAccts: [] }),
     onConnectAll: () => { close(); app.connectAll(); },
-    onAdd: () => { close(); app.addAcc(); },
+    onAdd: () => { close(); openAddAcct(app); },
   };
 }
 

@@ -22,17 +22,19 @@ function removePack(app, g) {
   app.toast('info', g.name + ' removed', 'It stays in ' + g.pack.label + '. Add it back with Choose packs in Settings, General.', { label: 'Undo', fn: () => app.setCfg({ packsAdded: [...(app.state.settings.packsAdded || []), g.id] }) });
 }
 
-// An Epic game leaves the Library but stays installed; Settings > General > Choose games adds it back.
-function removeEpic(app, g) {
+// An Epic game leaves the Library but stays installed; Choose games in Settings adds it back. One that an added Epic
+// account owns is hidden instead, or it would come straight back with the account's list.
+export function removeEpic(app, g) {
+  if ((g.owners || []).length) return hideGame(app, g);
   const list = app.state.settings.epicAdded || [];
   app.setCfg({ epicAdded: list.filter(x => x !== g.id) });
-  app.toast('info', g.name + ' removed', 'It stays installed in Epic. Add it back with Choose games in Settings, General.', { label: 'Undo', fn: () => app.setCfg({ epicAdded: [...(app.state.settings.epicAdded || []), g.id] }) });
+  app.toast('info', g.name + ' removed', 'It stays installed in Epic. Add it back with Choose games in Settings.', { label: 'Undo', fn: () => app.setCfg({ epicAdded: [...(app.state.settings.epicAdded || []), g.id] }) });
 }
 
 export function hideGame(app, g) {
   const list = app.state.settings.hiddenGames || [];
   app.setCfg({ hiddenGames: [...list.filter(x => x !== g.id), g.id] });
-  app.toast('info', g.name + ' is hidden', (g.pack ? g.pack.label : 'Steam') + ' still has it. Show it again from Settings, General.', { label: 'Undo', fn: () => app.setCfg({ hiddenGames: (app.state.settings.hiddenGames || []).filter(x => x !== g.id) }) });
+  app.toast('info', g.name + ' is hidden', (g.pack ? g.pack.label : g.epic ? 'Epic' : 'Steam') + ' still has it. Show it again from Settings, General.', { label: 'Undo', fn: () => app.setCfg({ hiddenGames: (app.state.settings.hiddenGames || []).filter(x => x !== g.id) }) });
 }
 
 function items(app, g) {

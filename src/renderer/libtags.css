@@ -54,3 +54,25 @@
 .pk-row em{font:700 9.5px 'Geist',sans-serif;font-style:normal;letter-spacing:.06em;padding:3px 8px;border-radius:99px;background:rgba(var(--accent-rgb),.16);color:var(--accent-strong)}
 .pk-chk{width:22px;height:22px;flex:none;border-radius:99px;border:1.5px solid var(--ls-line-strong);display:grid;place-items:center;color:var(--accent-contrast)}
 .pk-row.on .pk-chk{background:var(--accent);border-color:var(--accent)}
+
+/* Epic accounts: the Add windows, and the small marks in the account menu. */
+.ea-o{display:flex;align-items:center;gap:14px;width:100%;text-align:left;padding:14px;margin-bottom:10px;border-radius:15px;border:1px solid var(--ls-line-strong);background:var(--ls-surface);color:var(--text);cursor:pointer}
+.ea-o:hover{background:var(--ls-surface-2);border-color:rgba(var(--accent-rgb),.5)}
+.ea-o:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.ea-o>span{width:42px;height:42px;border-radius:12px;display:grid;place-items:center;background:var(--ls-surface-3);flex:none}
+.ea-o>div,.ea-s>div{flex:1;min-width:0}
+.ea-o>svg{color:var(--text-subtle);transform:rotate(-90deg)}
+.ea-o b,.ea-s b{display:block;font:600 14px 'Geist',sans-serif}
+.ea-o em,.ea-s em{display:block;margin-top:2px;font:500 12.5px/1.45 'Geist',sans-serif;color:var(--text-muted)}
+.ea-s{display:flex;gap:13px;padding:9px 0}
+.ea-s i{width:26px;height:26px;border-radius:99px;display:grid;place-items:center;background:rgba(var(--accent-rgb),.14);color:var(--accent-light,var(--accent-strong));font:700 12.5px 'Geist',sans-serif;flex:none}
+.ea-w{display:flex;align-items:center;gap:11px;margin:10px 0 2px;padding:12px 14px;border-radius:12px;background:var(--ls-surface-2);font:600 13px/1.45 'Geist',sans-serif}
+.ea-w svg{flex:none}
+.ea-p{display:flex;gap:9px;align-items:center;margin-top:14px;font:500 12.5px 'Geist',sans-serif;color:var(--text-muted)}
+.ea-more{margin:16px 0 4px;font:600 12.5px 'Geist',sans-serif;color:var(--text-muted)}
+.pk-row.ea-f{cursor:default}
+.ea-av{width:40px;height:40px;flex:none;border-radius:99px;display:grid;place-items:center;font:800 12px 'Geist',sans-serif;color:#fff}
+.am-g{padding:10px 10px 4px;font:700 10.5px 'Geist',sans-serif;letter-spacing:.07em;color:var(--text-subtle)}
+.am-cb.ea-now{background:rgba(var(--accent-rgb),.14);color:var(--accent-light)}
+.am-av s.ea-b{display:grid;place-items:center;width:15px;height:15px;right:-3px;bottom:-3px;background:var(--surface-raised);color:var(--text);border-width:1px}
+.ea-gone{margin-top:12px}

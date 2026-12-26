@@ -8,6 +8,7 @@ const store = require('./store');
 const modpacks = require('./modpacks');
 const epic = require('./epic');
 const epicart = require('./epicart');
+const epicaccounts = require('./epicaccounts');
 
 const CDN = 'https://cdn.cloudflare.steamstatic.com/steam/apps/';
 const steamId = appid => 'steam:' + appid;
@@ -110,14 +111,23 @@ function build(dir) {
   return out;
 }
 
-// Epic Games Launcher games the user added. Pictures: your own, else the Epic Store's, else the game's icon.
+// Epic games: the installed ones the user added, plus everything the added Epic accounts own, installed or not.
+function epicList() {
+  const s = store.settings();
+  if (s.showEpic === false) return [];
+  const added = new Set(s.epicAdded || []), mine = epicaccounts.owned(), here = epic.scan(), hereIds = new Set(here.map(x => x.id));
+  return [
+    ...here.filter(x => added.has(x.id) || mine.has(x.id)).map(x => ({ ...x, name: (mine.get(x.id) || x).name, itemId: x.catalogId, owners: (mine.get(x.id) || {}).owners || [] })),
+    ...(s.showEpicOwned === false ? [] : [...mine.values()].filter(x => !hereIds.has(x.id)).map(x => ({ ...x, namespace: x.ns, exe: null, folder: null, label: epic.LABEL }))),
+  ];
+}
+// Pictures: your own, else the Epic Store's, else the game's icon.
 function epicGames() {
-  const added = new Set(store.settings().epicAdded || []);
-  return epic.scan(store.settings().showEpic !== false).filter(x => added.has(x.id)).map(e => {
+  return epicList().map(e => {
     const cfg = store.gameCfg(e.id), key = epic.keyOf(e.id), own = f => 'sdimg://cover/' + encodeURIComponent(f);
     const storeCover = epicart.has(key, 'cover'), icon = !storeCover && epicart.has(key, 'icon');
     return {
-      id: e.id, steam: false, epic: { label: e.label }, name: e.name, exe: e.exe, installed: fs.existsSync(e.exe), folder: e.folder,
+      id: e.id, steam: false, epic: { label: e.label }, name: e.name, exe: e.exe, installed: !!e.exe && fs.existsSync(e.exe), folder: e.folder, owners: e.owners,
       acct: null, opts: '', display: cfg.display, audio: cfg.audio, apps: cfg.apps, scripts: cfg.scripts || [], lastScript: cfg.lastScript || null, tags: tagsOf(cfg), fav: !!cfg.fav, note: typeof cfg.note === 'string' ? cfg.note : '',
       img: cfg.artCover ? own(cfg.artCover) : storeCover ? 'sdimg://epic/' + key + '/cover' : icon ? 'sdimg://epic/' + key + '/icon' : null,
       // Only the icon was found: cards show it small on the game's colours, like a modpack's.
@@ -135,4 +145,4 @@ function setCfg(game, patch) {
   return store.setGameCfg(game.id, { ...patch, ...extra });
 }
 
-module.exports = { build, setCfg, steamId };
+module.exports = { build, setCfg, steamId, epicList };

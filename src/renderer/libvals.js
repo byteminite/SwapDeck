@@ -9,6 +9,7 @@ import { libFavVals, favPage } from './libfav.js';
 import { libUpdVals, updPage, updatingGames } from './libupd.js';
 import { acctMenuVals, acctPageVals } from './libacctvals.js';
 import { acctMenu, acctPage } from './libacct.js';
+import { isEpicId, epicAcctPage } from './libepicacct.js';
 import { libSpotVals, spotOverlay, openSpot } from './libspot.js';
 import { settingsPage } from './libset.js';
 import { libTagsVals, tagsOverlay } from './libtags.js';
@@ -35,7 +36,7 @@ export function isLibLayout(app) {
 
 function gameSub(app, id) {
   const g = app.gfind(id), a = g && g.steam && g.acct && app.find(g.acct);
-  return !g ? '' : !g.steam ? (g.pack ? 'Plays in ' + g.pack.label : g.epic ? 'Plays in Epic Games' : 'No Steam account needed') : a ? 'Plays as ' + a.name : 'Plays on whoever is signed in';
+  return !g ? '' : !g.steam ? (g.pack ? 'Plays in ' + g.pack.label : g.epic ? (g.installed ? 'Plays in Epic Games' : 'Epic Games') : 'No Steam account needed') : a ? 'Plays as ' + a.name : 'Plays on whoever is signed in';
 }
 
 export function libShellVals(app, gv, dw) {
@@ -43,7 +44,7 @@ export function libShellVals(app, gv, dw) {
   const S = app.state, page = S.libPage || S.settings.libStart || 'games', me = app.accts.find(a => a.current) || app.accts[0];
   const meta = PAGES.find(p => p[0] === page) || PAGES[0];
   const go = k => app.setState({ libPage: k, gd: null, drawerId: null, setOpen: false, rp: null, hkRec: false, lsMenu: false, lgTab: 'ov', gdTab: 'ov' });
-  const onSet = !!S.setOpen, onGame = !onSet && !!(S.gd && gv && gv.gdOn), ap = !onSet && !onGame && dw ? acctPageVals(app, dw) : null;
+  const onSet = !!S.setOpen, onGame = !onSet && !!(S.gd && gv && gv.gdOn), epicEl = !onSet && !onGame && isEpicId(S.drawerId) ? epicAcctPage(app) : null, ap = epicEl || (!onSet && !onGame && dw ? acctPageVals(app, dw) : null);
   const updCount = updatingGames(app).length;
   return {
     libLayout: true,
@@ -62,7 +63,7 @@ export function libShellVals(app, gv, dw) {
         : !navigator.onLine ? { tone: 'warn', ic: 'alert', text: "You're offline. Switching and playing still work; news and stats come back when you reconnect." } : null,
       wn: libWnVals(app) ? wnOverlay(libWnVals(app)) : null, pad: padHints(!!S.padOn), rm: !!S.settings.reduceMotion,
       setOn: onSet, settings: onSet ? b => settingsPage(app, b) : null,
-      contentRef: app.lsContentRef, viewKey: onSet ? 'set' : onGame ? 'g:' + S.gd : ap ? 'a:' + S.drawerId : 'p:' + page, content: onSet ? null : onGame ? gamePage(libGamePageVals(app, gv)) : ap ? acctPage(ap) : (CONTENT[page] || CONTENT.games)(app),
+      contentRef: app.lsContentRef, viewKey: onSet ? 'set' : onGame ? 'g:' + S.gd : ap ? 'a:' + S.drawerId : 'p:' + page, content: onSet ? null : onGame ? gamePage(libGamePageVals(app, gv)) : ap ? epicEl || acctPage(ap) : (CONTENT[page] || CONTENT.games)(app),
     },
   };
 }

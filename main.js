@@ -28,6 +28,7 @@ const gameinfo = require('./src/main/gameinfo');
 const modpacks = require('./src/main/modpacks');
 const epic = require('./src/main/epic');
 const epicart = require('./src/main/epicart');
+const epicaccounts = require('./src/main/epicaccounts');
 const achievements = require('./src/main/achievements');
 
 // Local Steam library art and custom covers are served to the UI through sdimg://
@@ -421,6 +422,8 @@ const scriptArg = argv => { const a = (argv || []).find(x => /^--script=[a-z0-9]
 
 // ---------- IPC ----------
 
+const isEpicAcct = k => typeof k === 'string' && /^ea:[0-9a-f]{16}$/.test(k);
+
 function ipc() {
   ipcMain.handle('state', async () => {
     await detect();
@@ -469,7 +472,8 @@ function ipc() {
     if ('showPacks' in patch) allowed.showPacks = !!patch.showPacks;
     // Modpacks the user added to the Library, and the ones SwapDeck already offered (so only new ones are offered again).
     for (const k of ['packsAdded', 'packsSeen']) if (Array.isArray(patch[k])) allowed[k] = [...new Set(patch[k].filter(x => typeof x === 'string' && /^mc:(modrinth|curseforge|prism):[0-9a-f]{16}$/.test(x)))].slice(0, 500);
-    if ('showEpic' in patch) allowed.showEpic = !!patch.showEpic;
+    for (const k of ['showEpic', 'showEpicOwned']) if (k in patch) allowed[k] = !!patch[k];
+    if (Array.isArray(patch.epicAcctSeen)) allowed.epicAcctSeen = [...new Set(patch.epicAcctSeen.filter(isEpicAcct))].slice(0, 100);
     for (const k of ['epicAdded', 'epicSeen']) if (Array.isArray(patch[k])) allowed[k] = [...new Set(patch[k].filter(x => typeof x === 'string' && /^epic:[0-9a-f]{16}$/.test(x)))].slice(0, 1000);
     if ('darkBase' in patch) allowed.darkBase = patch.darkBase === 'oled' ? 'oled' : 'dark';
     if ('stopPref' in patch) allowed.stopPref = ['ask', 'track', 'close'].includes(patch.stopPref) ? patch.stopPref : 'ask';
@@ -636,15 +640,31 @@ function ipc() {
   // Every game the Epic Games Launcher has installed, added or not, for the review list. Icons are read from the .exe.
   const epicOn = () => store.settings().showEpic !== false;
   ipcMain.handle('epic:found', async () => {
-    const added = new Set(store.settings().epicAdded || []), list = epic.scan(epicOn());
+    // Games an added Epic account owns are in the Library anyway, so they aren't offered here.
+    const added = new Set(store.settings().epicAdded || []), mine = epicaccounts.owned(), list = epic.scan(epicOn()).filter(g => !mine.has(g.id));
     await Promise.all(list.map(g => epicart.saveIcon(g, epic.keyOf(g.id)).catch(() => {})));
     return list.map(g => ({ id: g.id, name: g.name, label: g.label, icon: epicart.has(epic.keyOf(g.id), 'icon') ? 'sdimg://epic/' + epic.keyOf(g.id) + '/icon' : null, added: added.has(g.id) }));
   });
-  // Store covers for the Epic games in the Library that don't have them yet. Answers how many got new pictures.
-  ipcMain.handle('epic:art', () => {
-    const added = new Set(store.settings().epicAdded || []);
-    return epicart.ensure(epic.scan(epicOn()).filter(g => added.has(g.id)), epic.keyOf).catch(() => 0);
+  // Store pictures for the Epic games in the Library that don't have them yet. Answers how many got new ones. With an
+  // id: that game's banner too, for its page.
+  const withPics = g => ({ ...g, pics: epicaccounts.pictures(g.itemId) });
+  ipcMain.handle('epic:art', (_, id) => {
+    if (store.vault.isLocked()) return 0;
+    const list = library.epicList(), one = id && list.find(g => g.id === id);
+    if (id) return one ? epicart.fetchStoreArt(withPics(one), epic.keyOf(one.id), true).then(Number).catch(() => 0) : 0;
+    return epicart.ensure(list.map(withPics), epic.keyOf).catch(() => 0);
   });
+  // Epic accounts: read from the launcher's own list on this PC (epicaccounts.js). Nothing is shown while SwapDeck is locked.
+  ipcMain.handle('epic:accounts', () => epicOn() && !store.vault.isLocked() ? epicaccounts.sync() : null);
+  ipcMain.handle('epic:addAccount', (_, key) => !store.vault.isLocked() && isEpicAcct(key) && epicaccounts.add(key));
+  ipcMain.handle('epic:removeAccount', (_, key) => {
+    if (store.vault.isLocked() || !isEpicAcct(key)) return false;
+    // Games installed on this PC stay in the Library, as if you had picked them yourself.
+    const here = new Set(epic.scan().map(g => g.id)), s = store.settings(), stay = epicaccounts.remove(key).filter(id => here.has(id));
+    store.setSettings({ epicAdded: [...new Set([...(s.epicAdded || []), ...stay])], epicAcctSeen: [...new Set([...(s.epicAcctSeen || []), key])] });
+    return store.settings();
+  });
+  ipcMain.handle('epic:openLauncher', () => shell.openExternal('com.epicgames.launcher://').then(() => true, () => false));
   ipcMain.handle('lib:addSteamGame', (_, appid, name) => {
     if (!isAppid(appid)) return null;
     const id = 'steam:' + appid;

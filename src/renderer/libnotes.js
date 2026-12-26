@@ -6,6 +6,7 @@ import { updateBadge } from './updatebadge.js';
 import { updatingGames } from './libupd.js';
 import { packsNote } from './libpacks.js';
 import { epicNote } from './libepic.js';
+import { epicAcctNote } from './libepicacct.js';
 
 const TABS = [['all', 'All'], ['update', 'Updates'], ['account', 'Accounts']];
 const TINT = { good: ['rgba(126,232,166,.14)', 'var(--ls-good)'], warn: ['rgba(255,210,122,.14)', 'var(--ls-warn)'], acc: ['rgba(var(--accent-rgb),.14)', 'var(--accent-light)'], bad: ['rgba(255,154,139,.14)', '#ff9a8b'] };
@@ -53,6 +54,8 @@ export function notesList(app) {
   if (pk) add(pk);
   const ep = epicNote(app);
   if (ep) add(ep);
+  const ea = epicAcctNote(app);
+  if (ea) add(ea);
   for (const g of updatingGames(app)) {
     const st = S.libUpd[g.appid], b = updateBadge(st), busy = b.busy;
     add({ id: 'upd-' + g.appid + '-' + st.state, kind: 'update', ic: busy ? 'refresh' : st.state === 'failed' ? 'alert' : 'clock', tone: busy ? 'acc' : st.state === 'failed' ? 'bad' : 'warn', art: app.cardBg(g),
