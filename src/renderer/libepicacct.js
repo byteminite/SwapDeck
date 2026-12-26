@@ -62,12 +62,17 @@ export function openAddAcct(app) {
 }
 // While the window is open SwapDeck looks every 3 seconds, so an account shows up right after signing in to Epic.
 export function openEpicAdd(app) {
-  app.setState({ epAdd: 'epic' });
+  app.setState({ epAdd: 'epic', eaDone: [], eaMore: false });
   Promise.resolve(isOn(app) ? null : app.setCfg({ showEpic: true })).then(() => loadEpicAccts(app, true)).then(() => markSeen(app));
   clearInterval(app._eaT);
   app._eaT = setInterval(() => app.state.epAdd === 'epic' ? loadEpicAccts(app, true) : clearInterval(app._eaT), 3000);
 }
-export const closeEpicAdd = app => { clearInterval(app._eaT); markSeen(app); app.setState({ epAdd: null }); };
+export const closeEpicAdd = app => { clearInterval(app._eaT); markSeen(app); app.setState({ epAdd: null, eaDone: [], eaMore: false }); };
+// Add in the window: the window itself says it worked, then asks about another one.
+async function addHere(app, a) {
+  app.setState(s => ({ eaDone: [...(s.eaDone || []).filter(id => id !== a.id), a.id], eaMore: false }));
+  if (!await addEpicAcct(app, a, true)) app.setState(s => ({ eaDone: (s.eaDone || []).filter(id => id !== a.id) }));
+}
 
 export async function addEpicAcct(app, a, quiet) {
   const ok = await window.api.epicAddAccount(a.id).catch(() => false);
@@ -101,16 +106,24 @@ export function epicAddOverlay(app) {
 <button class="ea-o" onClick=${() => openEpicAdd(app)}><span>${icon('rocket', 20)}</span><div><b>Epic Games</b><em>Sign in once in the Epic Games Launcher, then see its games here</em></div>${icon('chevron', 16)}</button></div>
 <div class="tm-f"><span class="tm-sp"></span><button class="st-btn" onClick=${close}>Cancel</button></div>`);
   const I = info(app), found = I.found.map(a => app.epicLook(a)), step = (n, b, s) => html`<div class="ea-s"><i>${n}</i><div><b>${b}</b><em>${s}</em></div></div>`;
+  const line = (a, sub, end) => html`<div class="pk-row ea-f"><span class="ea-av" style=${'background:' + a.grad}>${a.ini}</span><span class="pk-m"><b>${a.name}</b><span>${sub}</span></span>${end}</div>`;
+  const offers = html`<div class="pk-list">${found.map(a => line(a, plural(a.games, 'game') + (a.current ? ' · signed in to the launcher' : ''), html`<button class="st-btn p sm" onClick=${() => addHere(app, a)}>Add</button>`))}</div>`;
+  const done = (app.state.eaDone || []).map(id => app.findEpic(id)).filter(Boolean), last = done[done.length - 1];
+  if (last && !app.state.eaMore) return frame('Epic account added', html`<div class="tm-h" role="status"><h3>${last.name} is added</h3><p>${last.games ? (last.games === 1 ? 'Its game is' : 'Its ' + last.games + ' games are') + ' in your Library now.' : 'It has no games yet. New ones show up by themselves.'} ${found.length ? '' : 'Do you want to add another Epic account?'}</p></div><div class="tm-b">
+<div class="pk-list">${done.map(a => line(a, plural(a.games, 'game'), html`<span class="ea-ok">${icon('check2', 16)}Added</span>`))}</div>
+${found.length ? html`<div class="ea-more">Also found on this PC</div>${offers}` : null}</div>
+<div class="tm-f"><button class="st-btn" onClick=${() => app.setState({ eaMore: true })}>${icon('userplus', 15)}Add another</button><span class="tm-sp"></span><button class="st-btn p" onClick=${close}>Done</button></div>`);
+  const here = app.epicAccts.find(a => a.current);
   const steps = html`${step(1, 'Open the Epic Games Launcher', 'If another account is signed in there, sign it out first. SwapDeck remembers the accounts you added.')}
 ${step(2, 'Sign in with the account you want to add', "On Epic's own page, as usual. Then open your library there once.")}
 ${step(3, 'Come back here', 'The account shows up in this window, ready to add.')}`;
   return frame('Add an Epic account', html`<div class="tm-h"><h3>Add an Epic account</h3><p>You sign in with Epic itself. SwapDeck only reads the list of games the launcher keeps on this PC.</p></div><div class="tm-b">
-${found.length ? html`<div class="pk-list">${found.map(a => html`<div class="pk-row ea-f"><span class="ea-av" style=${'background:' + a.grad}>${a.ini}</span><span class="pk-m"><b>${a.name}</b><span>${plural(a.games, 'game')}${a.current ? ' · signed in to the launcher' : ''}</span></span><button class="st-btn p sm" onClick=${() => addEpicAcct(app, a)}>Add</button></div>`)}</div>
+${found.length ? html`${offers}
 <div class="ea-more">Want to add another one?</div>${steps}`
-  : I.launcher ? html`${steps}<div class="ea-w"><span class="ln-spin"></span>Waiting for an account in the Epic Games Launcher</div>`
+  : I.launcher ? html`${steps}<div class="ea-w"><span class="ln-spin"></span>${here ? here.name + ' is signed in to the launcher and already added. Waiting for another account' : 'Waiting for an account in the Epic Games Launcher'}</div>`
     : html`<div class="ea-w">${icon('alert', 16)}<span>This needs Epic's rebuilt launcher, which Epic still calls a preview. The older launcher doesn't keep a list of the games you own. Games it installed work in SwapDeck either way.</span></div>`}
 <div class="ea-p">${icon('lock', 14)}<span>SwapDeck never sees your Epic password and saves no Epic sign-in.</span></div></div>
-<div class="tm-f"><button class="st-btn" onClick=${close}>${found.length ? 'Done' : 'Cancel'}</button><span class="tm-sp"></span><button class=${'st-btn' + (found.length ? '' : ' p')} onClick=${() => openLauncher(app)}>${icon('external', 15)}Open the launcher</button></div>`);
+<div class="tm-f"><button class="st-btn" onClick=${close}>${found.length || done.length ? 'Done' : 'Cancel'}</button><span class="tm-sp"></span><button class=${'st-btn' + (found.length ? '' : ' p')} onClick=${() => openLauncher(app)}>${icon('external', 15)}Open the launcher</button></div>`);
 }
 
 // ---- account menu ----

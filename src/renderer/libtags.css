@@ -71,6 +71,7 @@
 .ea-p{display:flex;gap:9px;align-items:center;margin-top:14px;font:500 12.5px 'Geist',sans-serif;color:var(--text-muted)}
 .ea-more{margin:16px 0 4px;font:600 12.5px 'Geist',sans-serif;color:var(--text-muted)}
 .pk-row.ea-f{cursor:default}
+.ea-ok{display:flex;align-items:center;gap:6px;flex:none;font:600 12.5px 'Geist',sans-serif;color:var(--accent-strong)}
 .ea-av{width:40px;height:40px;flex:none;border-radius:99px;display:grid;place-items:center;font:800 12px 'Geist',sans-serif;color:#fff}
 .am-g{padding:10px 10px 4px;font:700 10.5px 'Geist',sans-serif;letter-spacing:.07em;color:var(--text-subtle)}
 .am-cb.ea-now{background:rgba(var(--accent-rgb),.14);color:var(--accent-light)}
