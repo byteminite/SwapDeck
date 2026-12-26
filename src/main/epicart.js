@@ -10,6 +10,7 @@ const { app } = require('electron');
 const STORE = 'https://store-content-ipv4.ak.epicgames.com/api/en-US/content/products/';
 const ART_HOSTS = /(^|\.)(unrealengine\.com|epicgames\.com)$/i;
 const RETRY_MS = 3 * 24 * 3600 * 1000; // a game the store didn't know is asked about again after a few days
+const OFFLINE_MS = 10 * 60000;         // no answer (offline, store down): ask again this soon, or after a restart
 const MAX_BYTES = 8 * 1024 * 1024;
 const KINDS = { cover: 'cover.jpg', hero: 'hero.jpg', icon: 'icon.png' };
 
@@ -31,7 +32,9 @@ function slugsOf(name) {
 
 async function getJson(url) {
   const r = await fetch(url, { signal: AbortSignal.timeout(15000), headers: { 'User-Agent': 'SwapDeck' } });
-  return r.ok ? r.json() : null;
+  if (r.status === 404) return null; // the store doesn't know it
+  if (!r.ok) throw new Error('store answered ' + r.status);
+  return r.json();
 }
 
 // The product's home page first; otherwise the first page that has both pictures.
@@ -46,7 +49,7 @@ function picturesOf(product) {
 async function storePictures(game) {
   if (!game.namespace) return {};
   for (const s of slugsOf(game.name)) {
-    const product = await getJson(STORE + s).catch(() => null);
+    const product = await getJson(STORE + s);
     if (product && product.namespace === game.namespace) return picturesOf(product);
   }
   return {};
@@ -56,8 +59,8 @@ async function download(url, file) {
   let u;
   try { u = new URL(url); } catch { return false; }
   if (u.protocol !== 'https:' || !ART_HOSTS.test(u.hostname)) return false;
-  const r = await fetch(u, { signal: AbortSignal.timeout(30000) }).catch(() => null);
-  if (!r || !r.ok || !/^image\//.test(r.headers.get('content-type') || '')) return false;
+  const r = await fetch(u, { signal: AbortSignal.timeout(30000) });
+  if (!r.ok || !/^image\//.test(r.headers.get('content-type') || '')) return false;
   const buf = Buffer.from(await r.arrayBuffer());
   if (!buf.length || buf.length > MAX_BYTES) return false;
   const tmp = file + '.tmp';
@@ -75,18 +78,21 @@ async function saveIcon(game, key) {
   fs.writeFileSync(fileOf(key, 'icon'), img.toPNG());
 }
 
-// Store art for one game, once. Returns true when a new picture was saved.
+// Store art for one game, once. Returns true when a new picture was saved. Only a real answer from the store counts
+// as asked: when it can't be reached, the game is tried again soon.
+const offlineAt = new Map();
 async function fetchStoreArt(game, key) {
   if (has(key, 'cover') && has(key, 'hero')) return false;
   const last = readTried()[key];
-  if (last && Date.now() - last < RETRY_MS) return false;
+  if ((last && Date.now() - last < RETRY_MS) || Date.now() - (offlineAt.get(key) || 0) < OFFLINE_MS) return false;
   fs.mkdirSync(dir(), { recursive: true });
-  const pics = await storePictures(game).catch(() => ({}));
-  let got = false;
+  let got = false, reached = true;
+  const failed = () => { reached = false; offlineAt.set(key, Date.now()); return false; };
+  const pics = await storePictures(game).catch(failed) || {};
   for (const kind of ['cover', 'hero']) {
-    if (!has(key, kind) && pics[kind]) got = (await download(pics[kind], fileOf(key, kind)).catch(() => false)) || got;
+    if (!has(key, kind) && pics[kind]) got = (await download(pics[kind], fileOf(key, kind)).catch(failed)) || got;
   }
-  if (!has(key, 'cover') || !has(key, 'hero')) markTried(key);
+  if (reached && (!has(key, 'cover') || !has(key, 'hero'))) markTried(key);
   return got;
 }
 
