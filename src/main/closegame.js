@@ -1,6 +1,7 @@
 // Stop > "Close the game too": asks the game's windows to close (close-helper.cs, WM_CLOSE only, never a kill)
 // and waits for its processes to end.
 
+const fs = require('fs');
 const path = require('path');
 const { createHelper } = require('./native');
 
@@ -8,12 +9,16 @@ const run = createHelper({ name: 'close', version: 3, source: 'close-helper.cs',
 const wait = ms => new Promise(r => setTimeout(r, ms));
 const parse = out => { try { return JSON.parse(out.slice(out.indexOf('{'))); } catch { return { procs: [], windows: 0 }; } };
 
+// The folder behind a link, but never a whole drive.
+const realPath = p => { try { const r = fs.realpathSync.native(p); return path.parse(r).root === r ? p : r; } catch { return p; } };
+
 // Steam games: their install folder under steamapps\common. Other games: exactly their .exe, never a whole
 // folder, since a non-Steam .exe can sit next to unrelated programs (Downloads, Desktop).
 function targetOf(g) {
   if (g.steam) return g.folder && /\\steamapps\\common\\[^\\]+$/i.test(path.resolve(g.folder)) ? path.resolve(g.folder) : null;
-  // Epic games: the install folder the launcher made for that game alone (epic.js refuses drive roots).
-  if (g.epic) return g.folder ? path.resolve(g.folder) : null;
+  // Epic games: the install folder the launcher made for that game alone (epic.js refuses drive roots). Windows
+  // reports programs by their real path, so a folder moved to another drive with a link (junction) is followed.
+  if (g.epic) return g.folder ? realPath(path.resolve(g.folder)) : null;
   return g.exe && /\.exe$/i.test(g.exe) ? path.resolve(g.exe) : null;
 }
 

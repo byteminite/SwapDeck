@@ -236,7 +236,7 @@ function createPlayer({ getLoc, accounts, switchTo, send, applyNormal, beforeLau
 
       if (pack) watchPack(s, pack);
       if (epicGame) s.stopWatch = watchEpic({
-        folder: epicGame.folder, isCurrent: () => session === s,
+        folder: s.closeTarget, isCurrent: () => session === s,
         onSeen: () => { if (!s.seenAt) s.seenAt = Date.now(); },
         onGone: () => end('exit'),
         onNotSeen: () => send('notice', { type: 'info', title: "SwapDeck can't see " + g.name + ' running yet', msg: "The Epic Games Launcher may still be signing in or updating it. If it didn't start, press Stop to put your display and sound back." }),
