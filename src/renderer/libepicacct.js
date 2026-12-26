@@ -27,9 +27,9 @@ export function loadEpicAccts(app, force) {
   app._eaAt = Date.now();
   return window.api.epicAccounts().then(r => {
     const next = r || null, same = JSON.stringify(next) === JSON.stringify(app.state.epicAccts || null);
-    if (!same) app.setState({ epicAccts: next });
+    const offer = () => { if (next) offerInClassic(app); };
+    if (same) offer(); else app.setState({ epicAccts: next }, offer); // once the new list is in the state
     if (next && next.changed) { app.reloadLib(); loadEpic(app, true); }
-    if (next && !same) offerInClassic(app);
   }).catch(() => { app._eaAt = 0; });
 }
 
@@ -51,7 +51,7 @@ export function epicAcctNote(app) {
 // Classic has no bell: a toast, once.
 function offerInClassic(app) {
   const S = app.state, list = fresh(app), key = list.map(a => a.id).join(',');
-  if (S.settings.layout === 'library' || S.ob || S.locked || !list.length || app._eaToast === key) return;
+  if (S.settings.layout === 'library' || S.ob || S.locked || S.epAdd || !list.length || app._eaToast === key) return;
   app._eaToast = key;
   app.toast('info', list.length === 1 ? 'Found an Epic account: ' + list[0].name : 'Found ' + list.length + ' Epic accounts', FOUND, { label: 'Review', fn: () => openEpicAdd(app), stay: true });
 }
